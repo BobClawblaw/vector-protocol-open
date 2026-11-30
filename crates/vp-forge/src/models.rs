@@ -652,29 +652,44 @@ impl SceneBuilder {
     }
 }
 
-/// Helper: builds an articulated bipedal mech leg pivoted at hip `(0, 0, 0)`.
-fn build_mech_leg(hip_y: f32, thick: f32, heavy: bool, style: u64) -> MeshBuilder {
-    let mut m = MeshBuilder::new();
+/// Helper: builds a true 2-joint articulated bipedal mech leg (`hip` -> `shin` child).
+/// Pivots hip at `hip_pos` and knee at `[0.0, knee_y, knee_z]` so `anim.rs` bends knees naturally!
+#[allow(clippy::too_many_arguments)]
+fn add_articulated_mech_leg(
+    sc: &mut SceneBuilder,
+    parent: usize,
+    hip_name: &str,
+    shin_name: &str,
+    hip_pos: [f32; 3],
+    hip_y: f32,
+    thick: f32,
+    heavy: bool,
+    style: u64,
+) {
     let knee_y = -hip_y * 0.48;
-    let knee_z = if style % 2 == 0 { hip_y * 0.16 } else { -hip_y * 0.12 };
+    let knee_z = if style % 2 == 0 { hip_y * 0.16 } else { -hip_y * 0.10 };
     let foot_y = -hip_y;
     let foot_z = hip_y * 0.06;
 
-    // Hip joint drum
-    m.add_sphere(0.0, 0.0, 0.0, thick * 0.65, thick * 0.65, thick * 0.65, 8, 3, MatQuad::Armor);
-    // Thigh armor
-    m.add_limb([0.0, 0.0, 0.0], [0.0, knee_y, knee_z], thick * 0.56, thick * 0.46, 6, MatQuad::Primary);
-    // Knee guard plate
-    m.add_chamfer_box(0.0, knee_y, knee_z + thick * 0.22, thick * 1.05, thick * 0.9, thick * 0.9, thick * 0.18, MatQuad::Secondary);
-    // Shin piston & armor greave
-    m.add_limb([0.0, knee_y, knee_z], [0.0, foot_y + thick * 0.45, foot_z], thick * 0.44, thick * 0.52, 6, MatQuad::Armor);
+    // Upper thigh node pivoted at hip (0, 0, 0)
+    let mut thigh = MeshBuilder::new();
+    thigh.add_sphere(0.0, 0.0, 0.0, thick * 0.65, thick * 0.65, thick * 0.65, 8, 3, MatQuad::Armor);
+    thigh.add_limb([0.0, 0.0, 0.0], [0.0, knee_y, knee_z], thick * 0.58, thick * 0.46, 6, MatQuad::Primary);
+    thigh.add_sphere(0.0, knee_y, knee_z, thick * 0.48, thick * 0.48, thick * 0.48, 8, 3, MatQuad::Secondary);
+    let hip_idx = sc.add_node(hip_name, Some(parent), hip_pos, thigh);
+
+    // Lower shin + armored greave + splayed foot pivoted at knee (0, 0, 0)
+    let dy = foot_y - knee_y;
+    let dz = foot_z - knee_z;
+    let mut shin = MeshBuilder::new();
+    shin.add_chamfer_box(0.0, 0.0, thick * 0.24, thick * 1.08, thick * 0.92, thick * 0.90, thick * 0.18, MatQuad::Secondary);
+    shin.add_limb([0.0, 0.0, 0.0], [0.0, dy + thick * 0.45, dz], thick * 0.46, thick * 0.54, 6, MatQuad::Armor);
     if heavy {
-        m.add_prism(0.0, foot_y + thick * 0.4, knee_y, foot_z + thick * 0.18, thick * 1.15, thick * 0.8, thick * 0.95, thick * 0.7, 0.0, MatQuad::Primary);
+        shin.add_prism(0.0, dy + thick * 0.40, 0.0, dz + thick * 0.18, thick * 1.18, thick * 0.82, thick * 0.96, thick * 0.70, 0.0, MatQuad::Primary);
     }
-    // Mechanical splayed foot (front toe + rear heel)
-    m.add_prism(0.0, foot_y, foot_y + thick * 0.52, foot_z + thick * 0.36, thick * 1.35, thick * 1.55, thick * 0.95, thick * 1.1, -thick * 0.15, MatQuad::Armor);
-    m.add_prism(0.0, foot_y, foot_y + thick * 0.38, foot_z - thick * 0.52, thick * 0.95, thick * 0.75, thick * 0.75, thick * 0.55, 0.0, MatQuad::Secondary);
-    m
+    shin.add_prism(0.0, dy, dy + thick * 0.52, dz + thick * 0.36, thick * 1.38, thick * 1.58, thick * 0.96, thick * 1.12, -thick * 0.15, MatQuad::Armor);
+    shin.add_prism(0.0, dy, dy + thick * 0.38, dz - thick * 0.52, thick * 0.96, thick * 0.76, thick * 0.76, thick * 0.56, 0.0, MatQuad::Secondary);
+    sc.add_node(shin_name, Some(hip_idx), [0.0, knee_y, knee_z], shin);
 }
 
 /// Helper: builds an articulated spider leg pivoted at hip `(0, 0, 0)`, reaching outward along `(dx, dz)`.
@@ -718,11 +733,11 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
         body.add_chamfer_box(0.0, hip_y + 0.1, r * 0.22, r * 0.42, 1.3, r * 0.42, 0.25, MatQuad::Secondary);
         let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
 
-        // Left & right hip-pivoted articulated legs
-        sc.add_node("leg_l", Some(body_idx), [-leg_x, hip_y, 0.0], build_mech_leg(hip_y, r * 0.28, heavy, h));
-        sc.add_node("leg_r", Some(body_idx), [leg_x, hip_y, 0.0], build_mech_leg(hip_y, r * 0.28, heavy, h));
+        // Left & right 2-joint hip + knee articulated legs
+        add_articulated_mech_leg(&mut sc, body_idx, "leg_l", "shin_l", [-leg_x, hip_y, 0.0], hip_y, r * 0.28, heavy, h);
+        add_articulated_mech_leg(&mut sc, body_idx, "leg_r", "shin_r", [leg_x, hip_y, 0.0], hip_y, r * 0.28, heavy, h);
 
-        // Upper torso + head + shoulder shields + twin thruster pack (`turret` rotates toward enemy!)
+        // Upper torso + shoulder shields + twin thruster pack (`turret` rotates toward target!)
         let torso_y = hip_y + 1.0;
         let mut torso = MeshBuilder::new();
         let chest_w = if heavy { r * 1.48 } else if strider { r * 1.18 } else { r * 1.32 };
@@ -731,7 +746,7 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
         torso.add_prism(0.0, 0.0, chest_h, 0.0, chest_w * 0.62, r * 0.66, chest_w, r * 0.94, 0.25, MatQuad::Primary);
         torso.add_prism(0.0, chest_h * 0.22, chest_h * 0.88, r * 0.38, chest_w * 0.48, r * 0.30, chest_w * 0.60, r * 0.20, 0.12, MatQuad::Secondary);
         // Glowing central fusion core + collar conduit
-        torso.add_sphere(0.0, chest_h * 0.56, r * 0.48, r * 0.24, r * 0.24, r * 0.18, 10, 4, MatQuad::Glow);
+        torso.add_sphere(0.0, chest_h * 0.56, r * 0.48, r * 0.26, r * 0.26, r * 0.20, 10, 4, MatQuad::Glow);
         // Twin angled aerospace shoulder shields + glow accents
         for s in [-1.0f32, 1.0f32] {
             let px = s * (chest_w * 0.66);
@@ -742,29 +757,39 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
                 torso.add_prism(px + s * 0.18, chest_h * 1.18, chest_h * 1.65, -0.25, 0.14, 0.65, 0.06, 0.28, -0.22, MatQuad::Primary);
             }
         }
-        // Sculpted Commander helmet + glowing panoramic visor
-        let head_y = chest_h + 0.12;
-        torso.add_prism(0.0, head_y, head_y + 2.0, 0.14, r * 0.46, r * 0.54, r * 0.34, r * 0.42, 0.08, MatQuad::Armor);
-        torso.add_prism(0.0, head_y + 0.65, head_y + 1.38, r * 0.26, r * 0.40, r * 0.20, r * 0.36, r * 0.14, 0.05, MatQuad::Glow);
-        if variant == 0 || variant == 4 || variant == 7 {
-            torso.add_prism(0.0, head_y + 1.92, head_y + 3.1, -0.15, 0.22, 1.25, 0.08, 0.55, -0.24, MatQuad::Primary);
-        }
-        // Sleek twin angled turbine jump-thrusters on back (replaces blocky box!)
+        // Sleek twin angled turbine jump-thrusters on back
         torso.add_prism(0.0, chest_h * 0.28, chest_h * 0.88, -r * 0.56, chest_w * 0.42, r * 0.36, chest_w * 0.32, r * 0.24, 0.06, MatQuad::Armor);
         for s in [-1.0f32, 1.0f32] {
             torso.add_limb([s * chest_w * 0.26, chest_h * 0.78, -r * 0.54], [s * chest_w * 0.36, chest_h * 0.18, -r * 0.76], 0.46, 0.34, 8, MatQuad::Secondary);
-            torso.add_sphere(s * chest_w * 0.36, chest_h * 0.14, -r * 0.78, 0.32, 0.28, 0.32, 8, 3, MatQuad::Glow);
             torso.add_swept_wing(chest_w * 0.24, chest_h * 0.74, -r * 0.54, r * 0.46, 0.55, 0.22, -0.35, 0.55, 0.14, MatQuad::Primary);
         }
         let turret_idx = sc.add_node("turret", Some(body_idx), [0.0, torso_y, 0.0], torso);
 
-        // Articulated weapon arms (`arm_l` fabber/cannon arm, `arm_r` primary pulse cannon arm)
+        // Independently scanning sculpted Commander helmet + glowing panoramic visor (`head`)
+        let head_y = chest_h + 0.12;
+        let mut head = MeshBuilder::new();
+        head.add_prism(0.0, 0.0, 2.0, 0.14, r * 0.46, r * 0.54, r * 0.34, r * 0.42, 0.08, MatQuad::Armor);
+        head.add_prism(0.0, 0.65, 1.38, r * 0.26, r * 0.42, r * 0.22, r * 0.38, r * 0.15, 0.05, MatQuad::Glow);
+        if variant == 0 || variant == 4 || variant == 7 {
+            head.add_prism(0.0, 1.92, 3.1, -0.15, 0.22, 1.25, 0.08, 0.55, -0.24, MatQuad::Primary);
+        }
+        sc.add_node("head", Some(turret_idx), [0.0, head_y, 0.0], head);
+
+        // Pulsing twin jump-pack plasma thruster plumes (`thruster`)
+        let mut thr = MeshBuilder::new();
+        for s in [-1.0f32, 1.0f32] {
+            thr.add_sphere(s * chest_w * 0.36, 0.0, 0.0, 0.38, 0.34, 0.44, 8, 3, MatQuad::Glow);
+        }
+        sc.add_node("thruster", Some(turret_idx), [0.0, chest_h * 0.14, -r * 0.80], thr);
+
+        // Articulated weapon arms (`arm_l` nano-lathe fabrication arm, `arm_r` primary pulse cannon arm)
         let sh_x = chest_w * 0.68;
         let sh_y = chest_h * 0.66;
         let mut arm_l = MeshBuilder::new();
         arm_l.add_limb([0.0, 0.0, 0.0], [-0.25, -2.1, 0.6], 0.62, 0.50, 6, MatQuad::Armor);
         arm_l.add_limb([-0.25, -2.1, 0.6], [-0.20, -2.2, 3.8], 0.58, 0.42, 8, MatQuad::Primary);
-        arm_l.add_barrel(-0.20, -2.2, 3.6, 5.1, 0.28, 0.20, 8, MatQuad::Glow);
+        arm_l.add_barrel(-0.20, -2.2, 3.6, 5.2, 0.30, 0.22, 8, MatQuad::Glow);
+        arm_l.add_ring(-0.20, -2.2, 4.9, 0.52, 0.34, 0.26, 8, MatQuad::Glow);
         sc.add_node("arm_l", Some(turret_idx), [-sh_x, sh_y, 0.0], arm_l);
 
         let mut arm_r = MeshBuilder::new();
@@ -845,20 +870,13 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
         body.add_prism(0.0, hip_y - r * 0.18, hip_y + r * 0.24, 0.0, r * 0.72, r * 0.62, r * 0.60, r * 0.52, 0.0, MatQuad::Armor);
         let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
 
-        sc.add_node("leg_l", Some(body_idx), [-leg_x, hip_y, 0.0], build_mech_leg(hip_y, r * 0.24, heavy, h));
-        sc.add_node("leg_r", Some(body_idx), [leg_x, hip_y, 0.0], build_mech_leg(hip_y, r * 0.24, heavy, h));
+        add_articulated_mech_leg(&mut sc, body_idx, "leg_l", "shin_l", [-leg_x, hip_y, 0.0], hip_y, r * 0.24, heavy, h);
+        add_articulated_mech_leg(&mut sc, body_idx, "leg_r", "shin_r", [leg_x, hip_y, 0.0], hip_y, r * 0.24, heavy, h);
 
         let mut tur = MeshBuilder::new();
         let torso_h = if heavy { r * 0.92 } else if sniper { r * 0.72 } else { r * 0.78 };
         let torso_w = if heavy { r * 1.38 } else if scout { r * 0.85 } else { r * 1.05 };
         tur.add_prism(0.0, 0.0, torso_h, 0.0, torso_w * 0.76, r * 0.72, torso_w, r * 0.92, r * 0.12, MatQuad::Primary);
-        // Visor / sensor head
-        if scout {
-            tur.add_dome(0.0, torso_h * 0.85, r * 0.15, r * 0.42, r * 0.36, r * 0.56, 8, 3, MatQuad::Glow);
-        } else {
-            tur.add_prism(0.0, torso_h, torso_h + r * 0.42, r * 0.08, r * 0.48, r * 0.52, r * 0.36, r * 0.40, 0.05, MatQuad::Armor);
-            tur.add_box(0.0, torso_h + r * 0.22, r * 0.32, r * 0.40, r * 0.14, r * 0.14, MatQuad::Glow);
-        }
         // Shoulder pods for missile / AA / heavy / grenadier
         if missile || heavy {
             for s in [-1.0f32, 1.0f32] {
@@ -869,6 +887,16 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
             }
         }
         let t_idx = sc.add_node("turret", Some(body_idx), [0.0, hip_y + r * 0.22, 0.0], tur);
+
+        // Independently scanning visor / sensor head (`head`)
+        let mut head = MeshBuilder::new();
+        if scout {
+            head.add_dome(0.0, -torso_h * 0.15, r * 0.15, r * 0.42, r * 0.36, r * 0.56, 8, 3, MatQuad::Glow);
+        } else {
+            head.add_prism(0.0, 0.0, r * 0.42, r * 0.08, r * 0.48, r * 0.52, r * 0.36, r * 0.40, 0.05, MatQuad::Armor);
+            head.add_box(0.0, r * 0.22, r * 0.32, r * 0.42, r * 0.14, r * 0.14, MatQuad::Glow);
+        }
+        sc.add_node("head", Some(t_idx), [0.0, torso_h, 0.0], head);
 
         // Articulated arms & recoiling weapon barrel
         let mut arm_l = MeshBuilder::new();
@@ -1189,8 +1217,7 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
         let fh = bh * 0.94;
         // Heavy chamfered octagonal-feel industrial foundation plinth
         body.add_prism(0.0, 0.0, fh * 0.16, 0.0, fw * 1.04, fl * 1.04, fw * 0.96, fl * 0.96, 0.0, MatQuad::Armor);
-        // Glowing central build-bay holographic emitter ring + floor alignment rails
-        body.add_ring(0.0, fh * 0.20, fl * 0.05, fw * 0.30, fw * 0.22, 0.22, 12, MatQuad::Glow);
+        // Floor alignment rails + flank reactor pods
         for s in [-1.0f32, 1.0f32] {
             body.add_box(s * fw * 0.26, fh * 0.19, fl * 0.06, 0.26, 0.18, fl * 0.70, MatQuad::Glow);
             // Low flank armored reactor pods + glowing coolant conduits
@@ -1222,6 +1249,16 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
         }
         let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
 
+        // Rotating glowing build-bay holographic emitter pad (`spin_ring`)
+        let mut pad = MeshBuilder::new();
+        pad.add_ring(0.0, 0.0, 0.0, fw * 0.31, fw * 0.23, 0.24, 12, MatQuad::Glow);
+        for i in 0..4 {
+            let a = i as f32 * (PI * 0.5);
+            let (s, c) = a.sin_cos();
+            pad.add_box(c * fw * 0.27, 0.08, s * fw * 0.27, 0.38, 0.26, 0.38, MatQuad::Secondary);
+        }
+        sc.add_node("spin_ring", Some(body_idx), [0.0, fh * 0.20, fl * 0.05], pad);
+
         // Sweeping overhead fabrication gantry carriage (`gantry` glides smoothly along Z while producing!)
         let mut gantry = MeshBuilder::new();
         gantry.add_prism(0.0, fh * 0.86, fh * 0.98, 0.0, fw * 0.72, fl * 0.10, fw * 0.66, fl * 0.08, 0.0, MatQuad::Armor);
@@ -1250,6 +1287,11 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
         body.add_ring(0.0, bh * 0.92, 0.0, rad * 0.48, rad * 0.28, bh * 0.16, 8, MatQuad::Secondary);
         let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
 
+        // Counter-rotating magnetic flux collar (`spin_ring`)
+        let mut collar = MeshBuilder::new();
+        collar.add_ring(0.0, 0.0, 0.0, rad * 0.62, rad * 0.48, bh * 0.10, 10, MatQuad::Glow);
+        sc.add_node("spin_ring", Some(body_idx), [0.0, bh * 0.68, 0.0], collar);
+
         // Reciprocating + rotating central core extractor drill (`drill`)
         let mut drill = MeshBuilder::new();
         drill.add_frustum(0.0, 0.0, bh * 0.05, bh * 1.05, rad * 0.22, rad * 0.18, 8, MatQuad::Armor);
@@ -1275,16 +1317,17 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
         }
         let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
 
-        // Counter-rotating containment rings (`spin_ring` + `spin_ring2`)
+        // Counter-rotating Tokamak containment rings (`spin_ring` + `spin_ring2`) on BOTH T1 & T2!
         let mut r1 = MeshBuilder::new();
-        r1.add_ring(0.0, 0.0, 0.0, rad * 0.78, rad * 0.62, bh * 0.12, 12, MatQuad::Secondary);
+        r1.add_ring(0.0, 0.0, 0.0, rad * 0.80, rad * 0.64, bh * 0.12, 12, MatQuad::Secondary);
         sc.add_node("spin_ring", Some(body_idx), [0.0, bh * 0.52, 0.0], r1);
 
-        if tier2 {
-            let mut r2 = MeshBuilder::new();
-            r2.add_ring(0.0, 0.0, 0.0, rad * 0.64, rad * 0.50, bh * 0.10, 12, MatQuad::Glow);
-            sc.add_node("spin_ring2", Some(body_idx), [0.0, bh * 0.78, 0.0], r2);
-        }
+        let mut r2 = MeshBuilder::new();
+        let r2_outer = if tier2 { rad * 0.70 } else { rad * 0.60 };
+        let r2_inner = if tier2 { rad * 0.56 } else { rad * 0.48 };
+        let r2_y = if tier2 { bh * 0.78 } else { bh * 0.62 };
+        r2.add_ring(0.0, 0.0, 0.0, r2_outer, r2_inner, bh * 0.10, 12, MatQuad::Glow);
+        sc.add_node("spin_ring2", Some(body_idx), [0.0, r2_y, 0.0], r2);
         return sc;
     }
 

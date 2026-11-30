@@ -268,8 +268,14 @@ pub fn apply(
                     UNEXPLORED_ALPHA
                 };
                 let a = max_alpha * smooth;
-                // Atmospheric deep twilight indigo mist
-                [0.018, 0.032, 0.072, a]
+                // Atmospheric deep twilight indigo mist with a subtle silver-blue frontier rim
+                let rim = (1.0 - ((smooth - 0.42).abs() * 2.4)).clamp(0.0, 1.0);
+                [
+                    0.016 + rim * 0.052,
+                    0.030 + rim * 0.092,
+                    0.068 + rim * 0.140,
+                    a,
+                ]
             })
             .collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);

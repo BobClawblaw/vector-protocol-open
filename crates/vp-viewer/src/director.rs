@@ -62,6 +62,8 @@ pub struct DirectorState {
     goal_pos: Vec2,
     goal_dist: f32,
     goal_pitch: f32,
+    /// Subtle smooth broadcast-drone yaw sway around north (-Z), preserving left/right bearing.
+    cur_yaw: f32,
     /// Smooth Picture-in-Picture secondary camera (`CAM 2`) tracking a second active front.
     pub second_front: Option<SecondFront>,
     pip_pos: Vec2,
@@ -94,6 +96,7 @@ impl Default for DirectorState {
             goal_pos: Vec2::ZERO,
             goal_dist: 440.0,
             goal_pitch: 0.90,
+            cur_yaw: 0.0,
             second_front: None,
             pip_pos: Vec2::ZERO,
             pip_dist: 460.0,
@@ -717,9 +720,15 @@ pub fn step(
     }
     dir_state.heat.retain(|(_, _, age)| *age < 6.0);
 
-    // Always lock camera heading strictly north (-Z) so Cyan is ALWAYS left and
-    // Amber is ALWAYS right — zero dizzying world rotation!
-    rig.forward = Vec3::NEG_Z;
+    // Keep Cyan always on the left and Amber always on the right, with a subtle
+    // cinematic broadcast-drone yaw drift (+-3.7 deg) on close combat/base shots!
+    let target_yaw = if dir_state.kind == ShotKind::FullMap || sys {
+        0.0
+    } else {
+        (dir_state.dwell * 0.24 + dir_state.shot_count as f32 * 1.1).sin() * 0.065
+    };
+    dir_state.cur_yaw += (target_yaw - dir_state.cur_yaw) * (dt * 1.4).min(1.0);
+    rig.forward = Quat::from_rotation_y(dir_state.cur_yaw) * Vec3::NEG_Z;
 
     if !dir_state.initialized {
         dir_state.initialized = true;

@@ -975,19 +975,47 @@ impl Effects {
         team: usize,
     ) {
         let (up, _, _) = crate::planet::frame(pos);
-        let (puffs, spread, peak, range, life) = if is_commander {
-            (16, 6.5, 2_400_000.0, 160.0, 1.2)
+        let (puffs, sparks, spread, peak, range, life) = if is_commander {
+            (22, 18, 7.5, 3_200_000.0, 185.0, 1.4)
         } else if big_structure {
-            (8, 3.2, 950_000.0, 85.0, 0.65)
+            (11, 10, 3.8, 1_150_000.0, 95.0, 0.72)
         } else {
-            (4, 1.4, 360_000.0, 42.0, 0.38)
+            (5, 5, 1.6, 420_000.0, 48.0, 0.42)
         };
         for k in 0..puffs {
             let a = k as f32 * (std::f32::consts::TAU / puffs as f32) + pos.z * 0.2;
-            let off = Vec3::new(a.cos() * spread, 0.5 + (k % 3) as f32 * 0.8, a.sin() * spread);
+            let off = Vec3::new(a.cos() * spread, 0.5 + (k % 3) as f32 * 0.9, a.sin() * spread);
             self.trail_puff(pos + off, true, team);
         }
+        for k in 0..sparks {
+            let a = k as f32 * (std::f32::consts::TAU / sparks as f32) + pos.x * 0.37;
+            let off = Vec3::new(a.cos() * (spread * 0.65), 1.2 + (k % 4) as f32 * 0.55, a.sin() * (spread * 0.65));
+            self.weld_spark(pos + off, team);
+        }
         self.push_flash(pos + up * 3.0, Color::srgb(1.0, 0.62, 0.22), peak, range, life);
+    }
+
+    /// Emit bright incandescent welding sparks for nano-lathe construction & heavy explosions.
+    pub fn weld_spark(&mut self, pos: Vec3, team: usize) {
+        if self.trails.len() >= 3200 {
+            return;
+        }
+        let seed = pos.x * 13.7 + pos.z * 9.3 + self.trails.len() as f32 * 1.9;
+        let a = seed % std::f32::consts::TAU;
+        let spd = 5.0 + (seed * 3.1).sin().abs() * 8.5;
+        let vel = Vec3::new(a.cos() * spd, 4.5 + (seed * 2.3).cos().abs() * 6.5, a.sin() * spd);
+        self.trails.push(Particle {
+            pos,
+            vel,
+            age: 0.0,
+            life: 0.34,
+            size: Vec2::splat(0.75),
+            rot: a,
+            spin: 4.5,
+            cell: team as u32,
+            axis: (Vec3::ZERO, Vec3::Y),
+            owed: 0.0,
+        });
     }
 
     pub fn push_flash(&mut self, pos: Vec3, color: Color, intensity: f32, range: f32, life: f32) {

@@ -373,14 +373,82 @@ fn draw_systems_vfx(
 
     // 2. Battlefield wreckage piles are rendered as real 3D charred debris meshes in `sync_wreck_meshes`.
 
-    // 3. Repair & factory-assist beams (emerald-cyan welding arcs)
+    // 3. Commander Holographic Aura Rings, Nano-Lathe Construction Beams & Factory Assembly Lasers!
+    for e in &world.entities {
+        if e.under_construction {
+            continue;
+        }
+        let def = &world.roster.units[e.def];
+        let team_beam = if e.owner.0 == 0 {
+            Color::srgba(0.16, 0.94, 1.0, 0.95)
+        } else {
+            Color::srgba(1.0, 0.72, 0.16, 0.95)
+        };
+        let team_core = Color::srgba(0.88, 0.98, 1.0, 0.92);
+
+        // 3a. Sleek rotating holographic Command Aura Ring beneath each Commander
+        if def.is_commander {
+            let c = ground(e.body, e.pos, 0.7);
+            let r_in = 8.2 + (t * 2.6).sin() * 0.45;
+            let r_out = 10.6;
+            draw_ring_xz(&mut gizmos, c, r_in, team_beam.with_alpha(0.72), 28);
+            draw_ring_xz(&mut gizmos, c + Vec3::Y * 0.35, r_out, team_beam.with_alpha(0.32), 28);
+            for k in 0..4 {
+                let a = t * 0.95 + k as f32 * std::f32::consts::FRAC_PI_2;
+                let dir = Vec3::new(a.cos(), 0.0, a.sin());
+                gizmos.line(c + dir * (r_in - 0.5), c + dir * (r_out + 1.4), team_core);
+            }
+        }
+
+        // 3b. Active Nano-Lathe Construction Beams from every building Commander & Fabber!
+        if let vp_sim::sim::Order::Build(bid) = e.order
+            && let Some(target) = world.entity(bid)
+            && target.under_construction
+            && world.in_build_range(e, target)
+        {
+            let h_src = if def.is_commander { 10.5 } else { 5.2 };
+            let prog = (target.build_progress.to_f64() as f32).clamp(0.08, 1.0);
+            let tdef = &world.roster.units[target.def];
+            let sweep_r = (tdef.footprint.to_f64() as f32 * 0.42).clamp(2.5, 9.0);
+            let phase = e.id as f32 * 1.7 + t * 2.8;
+            let a = ground(e.body, e.pos, h_src);
+            let b_center = ground(target.body, target.pos, 1.4 + prog * 7.5);
+            let b = b_center + Vec3::new(phase.sin() * sweep_r, 0.0, (phase * 0.73).cos() * sweep_r);
+            // Multi-strand crackling plasma nano-lathe arc + glowing weld target reticle
+            gizmos.line(a, b, team_core);
+            gizmos.line(a + Vec3::Y * 0.55, b + Vec3::new(0.4, 0.3, -0.4), team_beam);
+            gizmos.line(a - Vec3::Y * 0.55, b + Vec3::new(-0.4, -0.2, 0.4), team_beam);
+            let ring_r = (tdef.footprint.to_f64() as f32 * 0.72).clamp(5.0, 18.0);
+            draw_ring_xz(&mut gizmos, ground(target.body, target.pos, 1.0), ring_r, team_beam.with_alpha(0.65), 20);
+            draw_ring_xz(&mut gizmos, b, 2.2 + (t * 14.0).sin().abs() * 1.4, team_core, 10);
+        }
+
+        // 3c. Active Factory Overhead Gantry Assembly Beams onto the materializing hologram!
+        if def.is_factory && !e.queue.is_empty() {
+            let fp = (def.footprint.to_f64() as f32).max(10.0);
+            let sweep = (t * 1.85 + e.id as f32 * 0.9).sin() * (fp * 0.32);
+            let pad = ground(e.body, e.pos, 3.2);
+            let g_y = fp * 0.72;
+            let left = ground(e.body, e.pos, g_y) + Vec3::new(-fp * 0.24, 0.0, sweep);
+            let right = ground(e.body, e.pos, g_y) + Vec3::new(fp * 0.24, 0.0, sweep);
+            let focus = pad + Vec3::new((t * 3.4 + e.id as f32).sin() * 2.2, (t * 2.1).cos().abs() * 2.4, sweep * 0.55);
+            gizmos.line(left, focus, team_beam);
+            gizmos.line(right, focus, team_beam);
+            gizmos.line(left + Vec3::Y * 0.3, focus, team_core.with_alpha(0.75));
+            draw_ring_xz(&mut gizmos, focus, 2.0 + (t * 12.0).sin().abs() * 1.0, team_core, 10);
+        }
+    }
+
+    // 3d. Repair & factory-assist beams (emerald-cyan welding arcs)
     for &(fid, tid) in &world.repair_beams {
         if let (Some(f), Some(target)) = (world.entity(fid), world.entity(tid)) {
-            let a = ground(f.body, f.pos, 7.0);
-            let b = ground(target.body, target.pos, 6.0);
+            let h_src = if world.roster.units[f.def].is_commander { 10.5 } else { 6.5 };
+            let a = ground(f.body, f.pos, h_src);
+            let b = ground(target.body, target.pos, 5.5);
             let beam = Color::srgba(0.15, 1.0, 0.72, 0.95);
-            gizmos.line(a, b, beam);
-            gizmos.line(a + Vec3::Y * 0.8, b + Vec3::Y * 0.8, Color::srgba(0.6, 1.0, 0.92, 0.7));
+            gizmos.line(a, b, Color::srgba(0.85, 1.0, 0.96, 0.95));
+            gizmos.line(a + Vec3::Y * 0.7, b + Vec3::Y * 0.7, beam);
+            gizmos.line(a - Vec3::Y * 0.6, b - Vec3::Y * 0.4, beam.with_alpha(0.75));
             draw_ring_xz(&mut gizmos, b, 6.0 + (t * 8.0).sin().abs() * 3.0, beam, 14);
         }
     }

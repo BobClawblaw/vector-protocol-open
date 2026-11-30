@@ -1027,14 +1027,21 @@ pub fn procedural_animate(
             pa.prev_fwd = root_fwd;
         }
 
-        // Aim target (enemy target, or foundation under construction for fabbers)
+        // Aim target (enemy target, active construction, or repair/assist beam)
+        let repair_target = world
+            .repair_beams
+            .iter()
+            .find(|&&(fid, _)| fid == e.id)
+            .map(|&(_, tid)| tid);
         let build_target = match e.order {
             Order::Build(id) => world
                 .entity(id)
                 .filter(|b| b.under_construction && world.in_build_range(e, b))
                 .map(|b| b.id),
             _ => None,
-        };
+        }
+        .or(repair_target);
+        let is_building = build_target.is_some() && !e.under_construction;
         let target_pos = e
             .target
             .filter(|&id| world.entity(id).is_some())
@@ -1050,6 +1057,9 @@ pub fn procedural_animate(
             } else {
                 0.0
             }
+        } else if def.is_commander && !e.under_construction {
+            // Expressive idle Commander tactical perimeter scan
+            (pa.spin * 0.42 + pa.seed).sin() * 0.42
         } else if def.is_structure && !def.weapons.is_empty() && !e.under_construction {
             // Subtle alert sentry scan on idle defense turrets
             (pa.spin * 0.55 + pa.seed).sin() * 0.52
@@ -1062,7 +1072,7 @@ pub fn procedural_animate(
         if diff > std::f32::consts::PI {
             diff -= std::f32::consts::TAU;
         }
-        let max_slew = 4.6 * dt;
+        let max_slew = 4.8 * dt;
         pa.turret_yaw += diff.clamp(-max_slew, max_slew);
 
         let set_part = |name: &str, locals: &mut Query<&mut Transform>, f: &dyn Fn(&Transform) -> Transform| {
@@ -1079,11 +1089,14 @@ pub fn procedural_animate(
         let is_air = def.is_air;
         let is_naval = def.is_naval;
 
-        // 1. Bipedal legs (stride + foot lift)
+        // 1. True 2-joint bipedal legs (hip stride + natural knee flex during swing phase!)
         if is_biped {
-            let swing = pa.walk_phase.sin() * 0.56 * pa.move_blend;
-            let lift_l = pa.walk_phase.cos().max(0.0) * 0.28 * pa.move_blend;
-            let lift_r = (-pa.walk_phase.cos()).max(0.0) * 0.28 * pa.move_blend;
+            let swing = pa.walk_phase.sin() * 0.54 * pa.move_blend;
+            let lift_l = pa.walk_phase.cos().max(0.0) * 0.24 * pa.move_blend;
+            let lift_r = (-pa.walk_phase.cos()).max(0.0) * 0.24 * pa.move_blend;
+            // Bend knee backward cleanly while lifting leg forward, snap straight on heel strike
+            let knee_l = (pa.walk_phase.cos() + 0.15).max(0.0) * 0.68 * pa.move_blend;
+            let knee_r = (-pa.walk_phase.cos() + 0.15).max(0.0) * 0.68 * pa.move_blend;
             set_part("leg_l", &mut locals, &|r| {
                 let mut t = *r;
                 t.translation.y += lift_l;
@@ -1094,6 +1107,16 @@ pub fn procedural_animate(
                 let mut t = *r;
                 t.translation.y += lift_r;
                 t.rotation = r.rotation * Quat::from_rotation_x(-swing);
+                t
+            });
+            set_part("shin_l", &mut locals, &|r| {
+                let mut t = *r;
+                t.rotation = r.rotation * Quat::from_rotation_x(-knee_l);
+                t
+            });
+            set_part("shin_r", &mut locals, &|r| {
+                let mut t = *r;
+                t.rotation = r.rotation * Quat::from_rotation_x(-knee_r);
                 t
             });
         }
@@ -1118,14 +1141,15 @@ pub fn procedural_animate(
             }
         }
 
-        // 3. Body motion: walker bob/lean, aircraft banking/hover, naval swell
+        // 3. Body motion: walker bob/lean/idle poise, aircraft banking/hover, naval swell
         set_part("body", &mut locals, &|r| {
             let mut t = *r;
             if is_biped || is_spider {
-                let bob = (pa.walk_phase * 2.0).sin().abs() * 0.22 * pa.move_blend;
-                let breathe = (pa.spin * 2.1 + pa.seed).sin() * 0.05 * (1.0 - pa.move_blend);
-                let lean = 0.08 * pa.move_blend;
-                let sway = pa.walk_phase.sin() * 0.04 * pa.move_blend;
+                let bob = (pa.walk_phase * 2.0).sin().abs() * 0.24 * pa.move_blend;
+                let breathe_amp = if def.is_commander { 0.14 } else { 0.06 };
+                let breathe = (pa.spin * 2.2 + pa.seed).sin() * breathe_amp * (1.0 - pa.move_blend);
+                let lean = 0.08 * pa.move_blend + if is_building { 0.05 } else { 0.0 };
+                let sway = pa.walk_phase.sin() * 0.045 * pa.move_blend;
                 t.translation.y += bob + breathe;
                 t.rotation = r.rotation * Quat::from_euler(EulerRot::YXZ, 0.0, lean, sway);
             } else if is_air {
@@ -1141,28 +1165,60 @@ pub fn procedural_animate(
             t
         });
 
-        // 4. Independent turret / mech upper torso tracking
+        // 4. Independent turret / mech upper torso tracking + independent head perimeter scan
         set_part("turret", &mut locals, &|r| {
             let mut t = *r;
-            t.rotation = r.rotation * Quat::from_rotation_y(pa.turret_yaw);
+            let weld_sway = if is_building {
+                (pa.spin * 1.6 + pa.seed).sin() * 0.10
+            } else {
+                0.0
+            };
+            t.rotation = r.rotation * Quat::from_rotation_y(pa.turret_yaw + weld_sway);
+            t
+        });
+        set_part("head", &mut locals, &|r| {
+            let mut t = *r;
+            let head_yaw = if target_pos.is_some() {
+                (pa.spin * 1.1 + pa.seed).sin() * 0.08
+            } else {
+                (pa.spin * 0.85 + pa.seed * 1.7).sin() * 0.38
+            };
+            let head_pitch = if is_building { 0.10 } else { (pa.spin * 1.6 + pa.seed).cos() * 0.04 };
+            t.rotation = r.rotation * Quat::from_euler(EulerRot::YXZ, head_yaw, head_pitch, 0.0);
             t
         });
 
-        // 5. Mech weapon arms (counter-swing while walking, raise/kick when firing)
+        // 5. Mech weapon & fabrication arms (sweeping nano-lathe when building, counter-swing walking, kick firing)
         if is_biped {
             let swing = pa.walk_phase.sin() * 0.34 * pa.move_blend;
             let aim_hold = if target_pos.is_some() { 0.25 } else { 1.0 };
-            let kick = -pa.recoil * 0.22;
+            let kick = -pa.recoil * 0.24;
+            let idle_poise = (pa.spin * 2.2 + pa.seed).sin() * 0.06 * (1.0 - pa.move_blend);
             set_part("arm_l", &mut locals, &|r| {
                 let mut t = *r;
-                t.rotation = r.rotation * Quat::from_rotation_x(-swing * aim_hold);
+                if is_building {
+                    let sweep_y = (pa.spin * 2.8 + pa.seed).sin() * 0.28;
+                    let pitch_x = -0.34 + (pa.spin * 4.2 + pa.seed).cos() * 0.10;
+                    t.rotation = r.rotation * Quat::from_euler(EulerRot::YXZ, sweep_y, pitch_x, 0.0);
+                } else {
+                    t.rotation = r.rotation * Quat::from_rotation_x(-swing * aim_hold + idle_poise);
+                }
                 t
             });
             set_part("arm_r", &mut locals, &|r| {
                 let mut t = *r;
-                t.rotation = r.rotation * Quat::from_rotation_x(swing * aim_hold + kick);
+                t.rotation = r.rotation * Quat::from_rotation_x(swing * aim_hold + kick - idle_poise);
                 t
             });
+        }
+        // Emit live incandescent welding sparks onto the target being constructed or repaired
+        if is_building
+            && !pb.paused
+            && ((world.tick + e.id) % 3 == 0)
+            && let Some(tp) = target_pos
+        {
+            let sweep = Vec3::new((pa.spin * 3.2 + pa.seed).sin() * 2.6, 3.2, (pa.spin * 2.4 + pa.seed).cos() * 2.6);
+            fx.weld_spark(tp + sweep, e.owner.0 as usize);
         }
 
         // 6. Recoiling gun barrels

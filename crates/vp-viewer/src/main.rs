@@ -747,16 +747,47 @@ fn setup(
                 constant_object_thickness: 0.45,
             },
             Tonemapping::TonyMcMapface,
+            bevy::render::view::ColorGrading {
+                global: bevy::render::view::ColorGradingGlobal {
+                    exposure: 0.05,
+                    temperature: 0.025,
+                    tint: -0.01,
+                    hue: 0.0,
+                    post_saturation: 1.08,
+                    ..default()
+                },
+                shadows: bevy::render::view::ColorGradingSection {
+                    saturation: 1.04,
+                    contrast: 1.06,
+                    gamma: 0.98,
+                    gain: 0.98,
+                    lift: -0.006,
+                },
+                midtones: bevy::render::view::ColorGradingSection {
+                    saturation: 1.06,
+                    contrast: 1.04,
+                    gamma: 1.0,
+                    gain: 1.02,
+                    lift: 0.0,
+                },
+                highlights: bevy::render::view::ColorGradingSection {
+                    saturation: 1.02,
+                    contrast: 1.03,
+                    gamma: 1.0,
+                    gain: 1.04,
+                    lift: 0.0,
+                },
+            },
             // Crisp, selective HDR bloom so glowing plasma cores, visors, lasers,
-            // thruster plumes, and explosions radiate cleanly without milky haze.
+            // nano-lathe arcs, thruster plumes, and explosions radiate cleanly.
             Bloom {
-                intensity: 0.24,
-                low_frequency_boost: 0.45,
+                intensity: 0.27,
+                low_frequency_boost: 0.48,
                 low_frequency_boost_curvature: 0.85,
                 high_pass_frequency: 1.0,
                 prefilter: BloomPrefilter {
-                    threshold: 1.02,
-                    threshold_softness: 0.32,
+                    threshold: 0.96,
+                    threshold_softness: 0.35,
                 },
                 ..Bloom::NATURAL
             },
@@ -1459,8 +1490,14 @@ fn sync_entities(
                 to: pos,
                 lift_from: lift,
                 lift_to: lift,
-                // facing the pole: the way toward the enemy
-                facing: planet::frame(pos).2,
+                // Orient bases toward the opposing front; units & Commanders in 3/4 hero profile!
+                facing: if def.is_structure {
+                    if owner == 0 { Vec3::X } else { Vec3::NEG_X }
+                } else if owner == 0 {
+                    Vec3::new(0.86, 0.0, 0.50).normalize()
+                } else {
+                    Vec3::new(-0.86, 0.0, 0.50).normalize()
+                },
                 seen_tick: tick,
                 building: e.under_construction,
             }

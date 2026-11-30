@@ -164,10 +164,14 @@ fn bake(model: &str, team: usize, images: &mut Assets<Image>) -> Option<Standard
         normal_map_texture: normal_img,
         emissive_texture: Some(images.add(image(w, h, glow, TextureFormat::Rgba8UnormSrgb))),
         // Luminous HDR team plasma cores, visors, build pads, and thrusters!
-        emissive: LinearRgba::rgb(2.6, 2.6, 2.6) * 5.2,
+        emissive: LinearRgba::rgb(2.8, 2.8, 2.8) * 5.6,
         metallic_roughness_texture: Some(images.add(image(w, h, mr, TextureFormat::Rgba8Unorm))),
         metallic: 1.0,
         perceptual_roughness: 1.0,
+        // Aerospace ceramic clearcoat lacquer for crisp sunlight specular glints on armor bevels
+        clearcoat: 0.62,
+        clearcoat_perceptual_roughness: 0.14,
+        reflectance: 0.72,
         double_sided: true,
         cull_mode: None,
         ..default()

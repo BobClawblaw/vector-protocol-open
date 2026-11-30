@@ -610,8 +610,13 @@ fn main() {
         .clamp(5, 20);
     let window_ticks = window_s * TICKS_PER_SECOND;
     // Every match writes per-seat agent consoles unless told not to.
-    let console_dir = (!args.iter().any(|a| a == "--no-console"))
-        .then(|| std::path::PathBuf::from(val("--console").unwrap_or_else(|| "console".into())));
+    let console_dir = (!args.iter().any(|a| a == "--no-console")).then(|| {
+        std::path::PathBuf::from(
+            val("--console")
+                .or_else(|| val("--console-dir"))
+                .unwrap_or_else(|| "console".into()),
+        )
+    });
     let specs = [
         AgentSpec::new(&val("--agent0").unwrap_or_else(|| "bot-easy".into())),
         AgentSpec::new(&val("--agent1").unwrap_or_else(|| "bot-hard".into())),
