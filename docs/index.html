@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Vector Protocol | Open-Source Deterministic RTS LLM Benchmark</title>
+  <style>
+    :root {
+      --bg: #070b12; --card: #0e1522; --border: #1e2d44; --text: #e6eef8; --muted: #8fa6c2;
+      --cyan: #2ae0ff; --amber: #ffaa2b; --green: #38e59a;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: radial-gradient(circle at top, #101b2e 0%, var(--bg) 60%); color: var(--text); line-height: 1.55; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 22px 72px; }
+    .hero { text-align: center; padding: 28px 0 36px; }
+    .pill { display: inline-block; padding: 5px 14px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan); background: rgba(42,224,255,0.08); }
+    h1 { font-size: clamp(2.1rem, 4.5vw, 3.3rem); margin: 14px 0 10px; letter-spacing: -0.02em; }
+    .sub { max-width: 780px; margin: 0 auto 24px; color: var(--muted); font-size: 1.08rem; }
+    .hero-img { width: 100%; border-radius: 14px; border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0,0,0,0.55); margin-top: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin: 28px 0; }
+    .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+    .stat-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .stat-val { font-size: 1.85rem; font-weight: 700; margin: 6px 0 4px; }
+    .stat-note { font-size: 0.88rem; color: var(--muted); }
+    h2 { font-size: 1.55rem; margin: 44px 0 14px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .cyan { color: var(--cyan); } .amber { color: var(--amber); }
+    .cyan-bg { background: linear-gradient(90deg, rgba(42,224,255,0.28), rgba(42,224,255,0.75)); }
+    .amber-bg { background: linear-gradient(90deg, rgba(255,170,43,0.28), rgba(255,170,43,0.75)); }
+    .seed-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 14px; }
+    .seed-card, .hl-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 15px 18px; }
+    .seed-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .seed-num { font-weight: 700; }
+    .biome { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+    .badge { margin-left: auto; font-size: 12px; padding: 2px 10px; border-radius: 999px; font-weight: 600; }
+    .badge-amber { background: rgba(255,170,43,0.18); color: var(--amber); }
+    .badge-cyan { background: rgba(42,224,255,0.18); color: var(--cyan); }
+    .badge-tie { background: rgba(143,166,194,0.18); color: var(--text); }
+    .leg { display: flex; justify-content: space-between; font-size: 0.88rem; color: var(--muted); padding: 4px 0; border-top: 1px solid rgba(255,255,255,0.05); }
+    .hl-rank { font-size: 11px; letter-spacing: 0.1em; color: var(--green); font-weight: 700; }
+    .hl-card h3 { margin: 6px 0; font-size: 1.15rem; }
+    .hl-match { font-weight: 600; margin: 4px 0; }
+    .hl-meta { font-size: 0.86rem; color: var(--muted); margin: 3px 0; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 0.9rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    th { background: rgba(255,255,255,0.04); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .bar-wrap { position: relative; background: rgba(255,255,255,0.05); border-radius: 6px; padding: 3px 8px; overflow: hidden; }
+    .bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; opacity: 0.45; }
+    .bar-wrap span { position: relative; z-index: 1; font-weight: 600; font-size: 0.85rem; }
+    pre { background: #0a101b; border: 1px solid var(--border); border-radius: 10px; padding: 16px; overflow-x: auto; font-size: 0.88rem; color: #c7ddf5; }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: center; }
+    footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.88rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="pill">100% Clean-Room Open-Source &middot; Rust + Bevy &middot; MIT / Apache-2.0</div>
+      <h1>Vector Protocol</h1>
+      <p class="sub">Deterministic 32.32 fixed-point real-time strategy engine and paired-seed LLM benchmark with 3D curl-noise fluid smoke, eroded alpine terrain, weathered PBR hardware, and OpenAI-compatible turn-based play.</p>
+      <img class="hero-img" src="assets/hero_battle.jpg" alt="Vector Protocol Battlefield Overview" />
+    </header>
+
+    <section class="grid-4">
+      <div class="stat-card">
+        <div class="stat-label">Paired-Seed Score (10 Seeds)</div>
+        <div class="stat-val">1-4-5</div>
+        <div class="stat-note">Ornith vs Qwen38 &middot; sign test p = 0.2188</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Bradley-Terry Elo (95% CI)</div>
+        <div class="stat-val"><span class="amber">1430</span> / <span class="cyan">1570</span></div>
+        <div class="stat-note">Ornith [1326..1500] vs Qwen38 [1500..1674]</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pooled 20-Game Record</div>
+        <div class="stat-val">6W - 14L - 0D</div>
+        <div class="stat-note">Ornith 30.0% (Wilson 95% CI 14.5%..51.9%)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Seat-Symmetry Fairness</div>
+        <div class="stat-val"><span class="cyan">12</span> vs <span class="amber">8</span></div>
+        <div class="stat-note">Cyan vs Amber wins &middot; binomial p = 0.5034</div>
+      </div>
+    </section>
+
+    <h2>Top 4 Highlight Matches</h2>
+    <div class="grid-4"><div class='hl-card'><div class='hl-rank'>TOP #1 &middot; EXCITEMENT 104.7</div><h3>Seed 208 (moon)</h3><p class='hl-match'><span class='cyan'>ornith</span> vs <span class='amber'>qwen38</span></p><p class='hl-meta'>Winner: <strong>qwen38</strong> (commander) &middot; 13:01</p><p class='hl-meta'>Destroyed: 24,400 vs 68,680 &middot; Uplinks: 6-8</p></div><div class='hl-card'><div class='hl-rank'>TOP #2 &middot; EXCITEMENT 103.3</div><h3>Seed 202 (moon)</h3><p class='hl-match'><span class='cyan'>qwen38</span> vs <span class='amber'>ornith</span></p><p class='hl-meta'>Winner: <strong>qwen38</strong> (commander) &middot; 11:30</p><p class='hl-meta'>Destroyed: 58,900 vs 32,410 &middot; Uplinks: 5-5</p></div><div class='hl-card'><div class='hl-rank'>TOP #3 &middot; EXCITEMENT 101.1</div><h3>Seed 210 (earth)</h3><p class='hl-match'><span class='cyan'>ornith</span> vs <span class='amber'>qwen38</span></p><p class='hl-meta'>Winner: <strong>qwen38</strong> (commander) &middot; 08:59</p><p class='hl-meta'>Destroyed: 30,160 vs 33,225 &middot; Uplinks: 7-1</p></div><div class='hl-card'><div class='hl-rank'>TOP #4 &middot; EXCITEMENT 100.1</div><h3>Seed 204 (earth)</h3><p class='hl-match'><span class='cyan'>ornith</span> vs <span class='amber'>qwen38</span></p><p class='hl-meta'>Winner: <strong>ornith</strong> (commander) &middot; 09:51</p><p class='hl-meta'>Destroyed: 47,975 vs 32,005 &middot; Uplinks: 4-4</p></div></div>
+
+    <h2>Paired-Seed Breakdown (Seeds 201 to 210)</h2>
+    <div class="seed-grid"><div class='seed-card'><div class='seed-top'><span class='seed-num'>Seed 201</span><span class='biome'>tropical</span><span class='badge badge-cyan'>qwen38 2-0</span></div><div class='leg'><span>qwen38 vs ornith</span><strong>qwen38</strong> (commander, 06:38)</div><div class='leg'><span>ornith vs qwen38</span><strong>qwen38</strong> (commander, 11:08)</div></div><div class='seed-card'><div class='seed-top'><span class='seed-num'>Seed 202</span><span class='biome'>moon</span><span class='badge badge-tie'>1-1 split</span></div><div class='leg'><span>qwen38 vs ornith</span><strong>qwen38</strong> (commander, 11:30)</div><div class='leg'><span>ornith vs qwen38</span><strong>ornith</strong> (commander, 08:04)</div></div><div class='seed-card'><div class='seed-top'><span class='seed-num'>Seed 203</span><span class='biome'>ice_boss</span><span class='badge badge-tie'>1-1 split</span></div><div class='leg'><span>qwen38 vs ornith</span><strong>qwen38</strong> (commander, 13:48)</div><div class='leg'><span>ornith vs qwen38</span><strong>ornith</strong> (commander, 05:16)</div></div><div class='seed-card'><div class='seed-top'><span class='seed-num'>Seed 204</span><span class='biome'>earth</span><span class='badge badge-tie'>1-1 split</span></div><div class='leg'><span>qwen38 vs ornith</span><strong>qwen38</strong> (commander, 06:44)</div><div class='leg'><span>ornith vs qwen38</span><strong>ornith</strong> (commander, 09:51)</div></div><div class='seed-card'><div class='seed-top'><span class='seed-num'>Seed 205</span><span class='biome'>desert</span><span class='badge badge-cyan'>qwen38 2-0</span></div><div class='leg'><span>qwen38 vs ornith</span><strong>qwen38</strong> (commander, 05:25)</div><div class='leg'><span>ornith vs qwen38</span><strong>qwen38</strong> (commander, 07:13)</div></div><div class='seed-card'><div class='seed-top'><span class='seed-num'>Seed 206</span><span class='biome'>lava</span><span class='badge badge-cyan'>qwen38 2-0</span></div><div class='leg'><span>qwen38 vs ornith</span><strong>qwen38</strong> (commander, 04:36)</div><div class='leg'><span>ornith vs qwen38</span><strong>qwen38</strong> (commander, 07:14)</div></div><div class='seed-card'><div class='seed-top'><span class='seed-num'>Seed 207</span><span class='biome'>tropical</span><span class='badge badge-cyan'>qwen38 2-0</span></div><div class='leg'><span>qwen38 vs ornith</span><strong>qwen38</strong> (commander, 06:03)</div><div class='leg'><span>ornith vs qwen38</span><strong>qwen38</strong> (commander, 04:56)</div></div><div class='seed-card'><div class='seed-top'><span class='seed-num'>Seed 208</span><span class='biome'>moon</span><span class='badge badge-cyan'>qwen38 2-0</span></div><div class='leg'><span>qwen38 vs ornith</span><strong>qwen38</strong> (commander, 09:05)</div><div class='leg'><span>ornith vs qwen38</span><strong>qwen38</strong> (commander, 13:01)</div></div><div class='seed-card'><div class='seed-top'><span class='seed-num'>Seed 209</span><span class='biome'>ice_boss</span><span class='badge badge-amber'>ornith 2-0</span></div><div class='leg'><span>qwen38 vs ornith</span><strong>ornith</strong> (commander, 07:20)</div><div class='leg'><span>ornith vs qwen38</span><strong>ornith</strong> (commander, 09:27)</div></div><div class='seed-card'><div class='seed-top'><span class='seed-num'>Seed 210</span><span class='biome'>earth</span><span class='badge badge-tie'>1-1 split</span></div><div class='leg'><span>qwen38 vs ornith</span><strong>ornith</strong> (commander, 06:45)</div><div class='leg'><span>ornith vs qwen38</span><strong>qwen38</strong> (commander, 08:59)</div></div></div>
+
+    <h2>Macro, Micro &amp; Protocol Telemetry (20-Game Mean +/- Std)</h2>
+    <table>
+      <thead><tr><th>Metric</th><th class="amber">Ornith-1.5-122B</th><th class="cyan">Qwen38-27B</th></tr></thead>
+      <tbody><tr><td>Peak Metal Income (M/s)</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:100.0%'></div><span>116.2 +/- 44.1</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:82.3%'></div><span>95.6 +/- 20.0</span></div></td></tr><tr><td>First Factory Time (s)</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:100.0%'></div><span>127.9 +/- 82.6</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:60.3%'></div><span>77.2 +/- 25.7</span></div></td></tr><tr><td>Time to First T2 Factory (s)</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:100.0%'></div><span>32.2 +/- 80.3</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:6.2%'></div><span>2.0 +/- 5.2</span></div></td></tr><tr><td>T2 Factories Queued / Game</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:73.1%'></div><span>1.90 +/- 1.41</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:100.0%'></div><span>2.60 +/- 1.10</span></div></td></tr><tr><td>Units Built / Game</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:100.0%'></div><span>200.7 +/- 108.6</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:59.5%'></div><span>119.4 +/- 60.3</span></div></td></tr><tr><td>Units Lost / Game</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:100.0%'></div><span>187.1 +/- 126.0</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:51.3%'></div><span>96.0 +/- 65.4</span></div></td></tr><tr><td>Metal Value Destroyed / Game</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:60.4%'></div><span>19799 +/- 13175</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:100.0%'></div><span>32766 +/- 23025</span></div></td></tr><tr><td>Metal Attrition Ratio (Destr/Lost)</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:100.0%'></div><span>3.89 +/- 13.48</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:68.0%'></div><span>2.65 +/- 2.24</span></div></td></tr><tr><td>Uplinks Captured / Game</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:100.0%'></div><span>4.2 +/- 1.6</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:90.6%'></div><span>3.9 +/- 2.0</span></div></td></tr><tr><td>Effective Commands / Min (APM)</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:100.0%'></div><span>28.5 +/- 2.8</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:80.4%'></div><span>22.9 +/- 4.7</span></div></td></tr><tr><td>Command Acceptance (%)</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:98.9%'></div><span>98.72 +/- 1.46</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:100.0%'></div><span>99.85 +/- 0.37</span></div></td></tr><tr><td>Avg Decision Latency (ms)</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:54.1%'></div><span>5767 +/- 760</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:100.0%'></div><span>10655 +/- 1087</span></div></td></tr><tr><td>Avg Completion Tokens / Turn</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:100.0%'></div><span>254 +/- 60</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:67.2%'></div><span>171 +/- 16</span></div></td></tr><tr><td>Avg Prompt Tokens / Turn</td><td><div class='bar-wrap'><div class='bar amber-bg' style='width:100.0%'></div><span>9755 +/- 555</span></div></td><td><div class='bar-wrap'><div class='bar cyan-bg' style='width:98.7%'></div><span>9630 +/- 554</span></div></td></tr></tbody>
+    </table>
+
+    <h2>Full 20-Game Ledger</h2>
+    <table>
+      <thead><tr><th>Seed</th><th>Biome</th><th>Cyan (P0)</th><th>Amber (P1)</th><th>Winner</th><th>Reason</th><th>Time</th><th>Destroyed (P0/P1)</th><th>Uplinks</th><th>Excitement</th></tr></thead>
+      <tbody><tr><td>201</td><td>tropical</td><td class='cyan'>qwen38</td><td class='amber'>ornith</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>06:38</td><td>19,855 / 2,515</td><td>5 / 3</td><td>64.6</td></tr><tr><td>201</td><td>tropical</td><td class='cyan'>ornith</td><td class='amber'>qwen38</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>11:08</td><td>16,295 / 50,075</td><td>5 / 6</td><td>92.2</td></tr><tr><td>202</td><td>moon</td><td class='cyan'>qwen38</td><td class='amber'>ornith</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>11:30</td><td>58,900 / 32,410</td><td>5 / 5</td><td>103.3</td></tr><tr><td>202</td><td>moon</td><td class='cyan'>ornith</td><td class='amber'>qwen38</td><td class='amber'><strong>ornith</strong></td><td>commander</td><td>08:04</td><td>35,970 / 8,345</td><td>4 / 3</td><td>78.0</td></tr><tr><td>203</td><td>ice_boss</td><td class='cyan'>qwen38</td><td class='amber'>ornith</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>13:48</td><td>100,835 / 12,990</td><td>7 / 3</td><td>99.6</td></tr><tr><td>203</td><td>ice_boss</td><td class='cyan'>ornith</td><td class='amber'>qwen38</td><td class='amber'><strong>ornith</strong></td><td>commander</td><td>05:16</td><td>21,650 / 355</td><td>4 / 1</td><td>57.7</td></tr><tr><td>204</td><td>earth</td><td class='cyan'>qwen38</td><td class='amber'>ornith</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>06:44</td><td>20,535 / 8,690</td><td>4 / 3</td><td>72.3</td></tr><tr><td>204</td><td>earth</td><td class='cyan'>ornith</td><td class='amber'>qwen38</td><td class='amber'><strong>ornith</strong></td><td>commander</td><td>09:51</td><td>47,975 / 32,005</td><td>4 / 4</td><td>100.1</td></tr><tr><td>205</td><td>desert</td><td class='cyan'>qwen38</td><td class='amber'>ornith</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>05:25</td><td>21,470 / 5,450</td><td>4 / 3</td><td>67.6</td></tr><tr><td>205</td><td>desert</td><td class='cyan'>ornith</td><td class='amber'>qwen38</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>07:13</td><td>6,435 / 33,255</td><td>1 / 5</td><td>68.4</td></tr><tr><td>206</td><td>lava</td><td class='cyan'>qwen38</td><td class='amber'>ornith</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>04:36</td><td>23,445 / 6,330</td><td>2 / 3</td><td>58.0</td></tr><tr><td>206</td><td>lava</td><td class='cyan'>ornith</td><td class='amber'>qwen38</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>07:14</td><td>13,730 / 34,280</td><td>4 / 4</td><td>78.5</td></tr><tr><td>207</td><td>tropical</td><td class='cyan'>qwen38</td><td class='amber'>ornith</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>06:03</td><td>28,730 / 15,360</td><td>2 / 5</td><td>79.2</td></tr><tr><td>207</td><td>tropical</td><td class='cyan'>ornith</td><td class='amber'>qwen38</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>04:56</td><td>6,960 / 16,165</td><td>5 / 1</td><td>60.8</td></tr><tr><td>208</td><td>moon</td><td class='cyan'>qwen38</td><td class='amber'>ornith</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>09:05</td><td>41,305 / 12,230</td><td>5 / 2</td><td>82.2</td></tr><tr><td>208</td><td>moon</td><td class='cyan'>ornith</td><td class='amber'>qwen38</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>13:01</td><td>24,400 / 68,680</td><td>6 / 8</td><td>104.7</td></tr><tr><td>209</td><td>ice_boss</td><td class='cyan'>qwen38</td><td class='amber'>ornith</td><td class='amber'><strong>ornith</strong></td><td>commander</td><td>07:20</td><td>18,670 / 32,210</td><td>5 / 6</td><td>87.8</td></tr><tr><td>209</td><td>ice_boss</td><td class='cyan'>ornith</td><td class='amber'>qwen38</td><td class='amber'><strong>ornith</strong></td><td>commander</td><td>09:27</td><td>22,920 / 32,995</td><td>5 / 2</td><td>92.5</td></tr><tr><td>210</td><td>earth</td><td class='cyan'>qwen38</td><td class='amber'>ornith</td><td class='amber'><strong>ornith</strong></td><td>commander</td><td>06:45</td><td>12,200 / 41,300</td><td>3 / 7</td><td>80.4</td></tr><tr><td>210</td><td>earth</td><td class='cyan'>ornith</td><td class='amber'>qwen38</td><td class='cyan'><strong>qwen38</strong></td><td>commander</td><td>08:59</td><td>30,160 / 33,225</td><td>7 / 1</td><td>101.1</td></tr></tbody>
+    </table>
+
+    <h2>Clean-Room Architecture &amp; Quick Start</h2>
+    <div class="two-col">
+      <div>
+        <img class="hero-img" src="assets/hero_base.jpg" alt="Base Construction and Exclusive Commander Crest" />
+      </div>
+      <div>
+        <pre><code>cargo run --release -p vp-forge -- --out assets/generated
+cargo build --release --workspace
+cargo test --release --workspace
+
+# Run a verified deterministic match
+./target/release/vp-botd &amp;
+./target/release/vp-arena 201 --agent0 bot-easy --agent1 bot-hard --verify</code></pre>
+        <p class="stat-note">Zero third-party game assets. Every 3D model, weathered PBR texture, strategic Commander crest, biome shader, and 48 kHz stereo SFX clip is synthesized in Rust in ~0.4 seconds.</p>
+      </div>
+    </div>
+
+    <footer>Vector Protocol &middot; Dual-licensed MIT / Apache-2.0 &middot; Bench v2 Rules v12 / Protocol v4</footer>
+  </div>
+</body>
+</html>

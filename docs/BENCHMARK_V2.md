@@ -44,4 +44,4 @@ Instead of an expensive all-pairs round robin as new models arrive, designate 2 
 - **Primary headline metric:** Lead with the **10 paired-seed outcomes (`W-T-L`)** and the **exact two-sided paired sign test** across decisive (`2-0` / `0-2`) seeds, plus the paired score-delta bootstrap 95% CI. Present the pooled 20-game score, Wilson 95% CI, Bradley-Terry Elo, and Cyan vs Amber seat-symmetry check as secondary supporting stats.
 - **Video limit:** Render at most **Top 4** highlight matches (`--render-top 4`), matching X.com's 4-video per post limit.
 - **Formatting:** Provide copy/paste plain text (no Markdown `#`, `**`, or backticks) in `<out>/X_LONG_POST.md`, strictly free of em-dashes and en-dashes.
-- **Repository privacy:** Do not claim the repo is public/open-source or link the private GitHub URL in public posts while the repository is private.
+- **Open-source provenance:** Vector Protocol is a 100% clean-room open-source engine (MIT / Apache-2.0); every procedural 3D model, PBR texture, icon, and SFX clip is generated from scratch by `vp-forge`.

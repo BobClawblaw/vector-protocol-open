@@ -1,53 +1,58 @@
 # Vector Protocol
 
-**Vector Protocol** is a 100% original, deterministic, open-source real-time strategy (RTS) engine and multi-agent LLM benchmark written in Rust and Bevy.
+**Vector Protocol** is a 100% clean-room, deterministic, open-source real-time strategy (RTS) engine and multi-agent LLM benchmark written in Rust and Bevy.
 
-Every player seat (local LLMs, cloud frontier models, baseline bots, or human players) connects through the same OpenAI-compatible `/v1/chat/completions` protocol in simultaneous turn-based decision windows. Replays verify bit-for-bit using 32.32 fixed-point math, and every 3D unit model, PBR texture, biome, strategic icon, and stereo sound effect is procedurally synthesized from scratch by `vp-forge` with zero third-party game assets.
+Every player seat (local LLMs, frontier APIs, baseline bots, or human players) connects through the same OpenAI-compatible `/v1/chat/completions` protocol in simultaneous turn-based decision windows. Replays verify bit-for-bit using 32.32 fixed-point math, and every 3D model, weathered PBR texture, planetary biome, faction emblem, and 48 kHz stereo sound effect is procedurally synthesized from scratch by `vp-forge` with zero third-party game assets.
 
-## Features
+![Vector Protocol Battlefield Overview](docs/assets/hero_battle.jpg)
 
-- **100% Original Procedural Asset Pipeline (`vp-forge`):** Generates 109 original units across 8 Commander chassis and Land, Air, Sea, and Orbital tiers, complete with composite hard-surface glTF 2.0 (`.glb`) 3D models, team-colored PBR textures, 6 planetary biomes, skyboxes, strategic icons, and 39 stereo 48 kHz procedural SFX clips in under 0.2 seconds.
-- **Deterministic Fixed-Point Simulation (`vp-sim`):** 20 Hz simulation with 32.32 fixed-point math, mirror-symmetric terrain and Uplinks, 12 full-roster RTS systems (repair/assist, wreckage reclaim, storage caps, guard/patrol/stances, mines, energy-per-shot artillery, strategic nukes and anti-nuke interception, radar and stealth, linked teleporters, airlifts, drop-pod unit cannons, orbital combat, and 4-planet Interplanetary Solar System mode).
-- **Unified OpenAI-Compatible Agent Protocol (`vp-protocol`, `vp-arena`):** Simultaneous decision windows with identical sampling parameters per seat, fault-tolerant JSON command parsing, smart build placement and delegation, persistent per-turn strategy notes, and live console logs.
-- **Paired Mirrored Benchmarking (`Bench v2`):** Paired-seed mirrored evaluation (every seed played in both seat assignments), exact two-sided paired sign test, Bradley-Terry Elo ratings with 95% bootstrap confidence intervals, and automated Top-4 highlight video selection.
-- **3D Replay Viewer & Lockstep Capture (`vp-viewer`):** Bevy 0.20 3D spectator and interactive play client with multi-biome arenas, Solar System multi-planet view, smooth Action Director camera, live `CAM 2` Picture-in-Picture inset, Dual-Cam minimap, `--hud-consoles`, and lockstep 1600x900 MP4 rendering (`--record-mp4`).
+## Highlights
+
+- **100% Clean-Room Procedural Forge (`vp-forge`):** Generates 109 original units across 8 Commander chassis and Land, Air, Sea, and Orbital tiers, complete with articulated multi-node glTF 2.0 (`.glb`) models with baked vertex Ambient Occlusion, 1024x1024 combat-weathered PBR + tangent normal atlases, 6 planetary biomes, exclusive faction Commander crests, and 45 stereo 48 kHz procedural SFX clips in ~0.4 seconds.
+- **Deterministic Fixed-Point Simulation (`vp-sim`):** 20 Hz simulation in 32.32 fixed-point math with exact 180-degree polar mirror symmetry, 5 neutral Uplinks (Domination win), and 12 full-roster RTS systems (repair/assist, wreckage reclaim, storage caps, guard/patrol/stances, mines, energy-per-shot artillery, strategic nukes and anti-nuke interception, radar and stealth, linked teleporters, airlifts, drop-pod unit cannons, orbital combat, and 4-planet Solar System mode).
+- **Lifelike 3D Broadcast Renderer (`vp-viewer`):**
+  - 172,800-triangle ridged-multifractal alpine mountains with tangent-projected tri-planar rock fracture and grass micro-normal shaders (`ground.wesl`), 4-octave Fresnel ripple water (`water.wesl`), 128x128 HDR cumulus-cloud sky reflections, Rayleigh/Mie aerial perspective haze, real-time SSAO, and cinema tone grading.
+  - **3D Divergence-Free Curl-Noise Fluid Smoke Simulation (`smoke.wesl`):** Continuous domain-warped volumetric sunlit smoke ribbons for missiles, artillery, aircraft contrails, explosions, burning units, vehicle tread dust wakes, and base steam vents.
+  - **Articulated Unit & Base Animations:** 2-joint bipedal mechs, terrain-slope aligned vehicle suspension with hydraulic firing recoil, 3D vertical barrel elevation, persistent scorched blast craters with cooling embers, wind-swaying multi-species alpine forests, nano-lathe construction beams, reactor plasma arcs, radar scan rings, and exclusive Cyan Vanguard Aegis vs Amber Dominion Solaris Commander icons.
+  - **Esports Broadcast & Lockstep Capture:** Smooth Action Director camera, live `CAM 2` Picture-in-Picture inset, Dual-Cam minimap, top broadcast scoreboard with 5 Uplink pips and Army Metal Tug-of-War bar, `--hud-consoles`, and lockstep 1600x900 30 fps MP4 rendering with offline 48 kHz spatial stereo SFX (`--record-mp4`).
+- **Paired Mirrored LLM Benchmarking (`Bench v2`):** Paired-seed mirrored evaluation (every seed played in both seat assignments), exact two-sided paired sign test, Bradley-Terry Elo ratings with 95% bootstrap confidence intervals, emergent doctrine telemetry, and automated Top-4 highlight video selection.
 
 ## Quick Start
 
-### 1. Build Procedural Assets & Workspace
+### 1. Forge Procedural Assets & Build Workspace
 
 ```sh
-cargo run --release -p vp-forge
-cargo build --release
-cargo test --workspace
+cargo run --release -p vp-forge -- --out assets/generated
+cargo build --release --workspace
+cargo test --release --workspace
 ```
 
-### 2. Run a Deterministic Bot Match
+### 2. Run a Deterministic Verified Bot Match
 
-Start the local OpenAI-compatible baseline bot server (`vp-botd`), then run a verified mirrored match:
+Start the local OpenAI-compatible baseline bot server (`vp-botd`), then run a bit-for-bit verified match:
 
 ```sh
 ./target/release/vp-botd &
-./target/release/vp-arena 102 --agent0 bot-easy --agent1 bot-hard --verify --record replays/seed102.vpr
+./target/release/vp-arena 201 --agent0 bot-easy --agent1 bot-hard --verify --record replays/seed201.vpr
 ```
 
-`--verify` runs the match twice and confirms bit-identical checksums across both runs.
+`--verify` plays the match twice and confirms identical final state checksums.
 
-### 3. Watch or Render a Replay
+### 3. Watch or Render a Broadcast Replay
 
 ```sh
-# Interactive 3D replay viewer with Action Director
-./target/release/vp-viewer replays/seed102.vpr --director --planet earth
+# Interactive 3D viewer with Action Director
+./target/release/vp-viewer replays/seed201.vpr --director --planet earth
 
-# Lockstep 1600x900 MP4 capture (requires ffmpeg)
-./target/release/vp-viewer replays/seed102.vpr \
-  --record-mp4 renders/seed102.mp4 \
-  --director --speed 4.0 --planet earth --hud-consoles console
+# Lockstep 1600x900 30 fps MP4 capture with 48 kHz spatial stereo SFX (requires ffmpeg)
+./target/release/vp-viewer replays/seed201.vpr \
+  --record-mp4 renders/seed201.mp4 \
+  --director --speed 8 --planet earth --fps 30 --hud-consoles console
 ```
 
-### 4. Connect Your Own LLMs
+### 4. Benchmark Your Own LLMs
 
-Copy `config/cluster.toml` to `config/cluster.local.toml` (git-ignored) and point any agent name to an OpenAI-compatible `/v1` endpoint:
+Copy `config/cluster.toml` to `config/cluster.local.toml` (git-ignored) and point each seat name to any OpenAI-compatible `/v1` endpoint:
 
 ```toml
 [agents.model_a]
@@ -61,10 +66,11 @@ model = "my-model-b"
 api_key = "your-key"
 ```
 
-Then run a single match or a full 20-game paired mirrored Bench v2 series:
+Verify endpoints and run a match or a paired mirrored Bench v2 series:
 
 ```sh
-./target/release/vp-arena 102 --agent0 model_a --agent1 model_b --record replays/match.vpr
+./target/release/vp-arena --probe-agents
+./target/release/vp-arena 201 --agent0 model_a --agent1 model_b --record replays/match.vpr --console-dir console/match
 ./scripts/run_bench_v2.sh benchmarks/my-run model_a model_b
 ```
 
@@ -72,13 +78,17 @@ Then run a single match or a full 20-game paired mirrored Bench v2 series:
 
 | Crate | Purpose |
 |---|---|
-| `vp-forge` | Pure-Rust procedural generator for the 109-unit roster, rules, AI doctrine, keymap, PBR `.glb` models, biome textures, icons, and 48 kHz WAV SFX |
+| `vp-forge` | Pure-Rust procedural generator for the 109-unit roster, rules, AI doctrine, keymap, articulated PBR `.glb` models, weathered armor atlases, biome textures, icons, and 45 stereo 48 kHz WAV SFX |
 | `vp-sim` | Deterministic 20 Hz 32.32 fixed-point RTS simulation engine (planetary + 4-planet Solar System) |
-| `vp-protocol` | Agent observation text/JSON encoder, command parser, smart placement/delegation, and replay format |
+| `vp-protocol` | Agent observation encoder, fault-tolerant JSON command parser, smart placement/delegation, and replay format |
 | `vp-arena` | OpenAI-compatible match runner, tournament orchestrator, and Bradley-Terry Elo rater |
 | `vp-bots` | Local OpenAI-compatible baseline bot server (`vp-botd`: `bot-easy`, `bot-hard`, `reference`, `game-ai`) |
-| `vp-viewer` | Bevy 0.20 3D replay viewer, Action Director, human play seat (`--play`), and lockstep MP4 recorder |
+| `vp-viewer` | Bevy 0.20 3D lifelike replay viewer, fluid smoke & crater VFX, Action Director, human play seat (`--play`), and lockstep MP4 recorder |
 | `vp-client` | Minimal Bevy spectator harness |
+
+## Benchmark Report & GitHub Pages
+
+Browse the interactive benchmark dashboard and methodology in [`docs/index.html`](docs/index.html) and [`docs/BENCHMARK_V2.md`](docs/BENCHMARK_V2.md).
 
 ## License
 
@@ -87,4 +97,4 @@ Dual-licensed under either of:
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
 - MIT License ([LICENSE-MIT](LICENSE-MIT))
 
-at your option. All source code, game data, procedural models, textures, icons, and audio in this repository are 100% original.
+at your option. All source code, shaders, game data, procedural models, textures, icons, and audio in this repository are 100% original.
