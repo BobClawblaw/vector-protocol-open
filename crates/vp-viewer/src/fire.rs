@@ -213,6 +213,27 @@ pub fn launch(
             look.speed.max(40.0)
         };
         let size = (0.35 + look.damage.max(1.0).log10() * 0.25).clamp(0.3, 1.6);
+        // Lift artillery and missile flight arcs cleanly above any sculpted 3D mountain peak
+        // along the trajectory so indirect fire visibly soars over ridges instead of clipping rock!
+        let mut arc = if look.flight == Flight::Ballistic {
+            dist * 0.18
+        } else {
+            0.0
+        };
+        if look.flight != Flight::Direct {
+            let mut max_needed = 0.0f32;
+            for step in 1..=7 {
+                let u = step as f32 / 8.0;
+                let sample = muzzle.lerp(to, u);
+                let ridge_top = crate::terrain::surface_height(sample) + 9.0;
+                let base_y = sample.y;
+                if ridge_top > base_y {
+                    let parab = 4.0 * u * (1.0 - u);
+                    max_needed = max_needed.max((ridge_top - base_y) / parab.max(0.25));
+                }
+            }
+            arc = arc.max(max_needed.min(120.0));
+        }
         commands.spawn((
             Projectile {
                 from: muzzle,
@@ -221,11 +242,7 @@ pub fn launch(
                 age: 0.0,
                 life: (dist / speed).clamp(0.05, 4.0),
                 flight: look.flight,
-                arc: if look.flight == Flight::Ballistic {
-                    dist * 0.18
-                } else {
-                    0.0
-                },
+                arc,
                 team: f.team,
                 splash: look.splash,
                 trail: vec![muzzle],

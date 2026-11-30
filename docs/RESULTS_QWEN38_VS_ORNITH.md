@@ -97,3 +97,127 @@
    - Add explicit mid-game Uplink-timer urgency alerts in the observation header whenever an opponent holds 3+ Uplinks for >60s.
    - Surface per-squad air-vs-ground counter ratios (enemy air units vs friendly AA count) directly in the `THREATS` line to reward adaptive composition pivots.
    - Track Commander HP delta and escape-vector safety distance in the `YOU` status block so agents pull back exposed Commanders before fatal snipe dives (20/20 matches ended in Commander kills).
+
+## 8. Deep Gameplay & LLM Behavioral Analysis
+
+Every turn's full observation state, command stream, rejection feedback, and LLM scratchpad (`note` / `intent`) was parsed across all 40 per-seat logs (989 turns for Qwen38-27B, 989 turns for Ornith-1.5-122B).
+
+### 8.1 Phase-by-Phase Economy & Resource Discipline
+
+| Economy Metric | Qwen38-27B | Ornith-1.5-122B |
+|---|---:|---:|
+| Metal-Starved Stall Turns (% of windows) | 34.7% | 25.2% |
+| Metal-Overflow / Floating Turns (>=95% cap) | 18.7% | 34.8% |
+| Energy-Stall Turns (% of windows) | 0.0% | 0.0% |
+| Turn-1 T2 Factory Rush Rate | 17/20 games | 12/20 games |
+| Build-Phase (0:00-2:00) T2 Queued | 20/20 games | 15/20 games |
+| Mean Build-Phase Fabbers Trained | 6.25 | 2.55 |
+| Mean Build-Phase Combat Units Trained | 20.40 | 20.40 |
+
+| Match Minute | Qwen38-27B Metal/s | Ornith-1.5-122B Metal/s | Qwen38-27B Units | Ornith-1.5-122B Units |
+|---:|---:|---:|---:|---:|
+| 0:00 | +55.6 | +55.9 | 17.0 | 20.1 |
+| 1:00 | +65.0 | +74.2 | 27.9 | 38.0 |
+| 2:00 | +73.4 | +90.8 | 28.1 | 44.6 |
+| 3:00 | +80.2 | +103.3 | 28.6 | 40.8 |
+| 4:00 | +82.0 | +108.6 | 33.4 | 41.4 |
+| 5:00 | +83.2 | +111.9 | 36.2 | 36.5 |
+| 6:00 | +84.6 | +103.4 | 36.1 | 36.6 |
+| 7:00 | +80.6 | +97.5 | 36.6 | 35.4 |
+| 8:00 | +79.9 | +101.2 | 42.0 | 32.7 |
+| 9:00 | +87.3 | +102.7 | 45.1 | 35.0 |
+| 10:00 | +90.0 | +89.2 | 51.2 | 23.2 |
+| 11:00 | +90.5 | +96.9 | 56.5 | 27.5 |
+| 12:00 | +94.3 | +105.8 | 63.2 | 21.4 |
+
+### 8.2 Unit Production Mix & Combined-Arms Doctrine
+
+- **Qwen38-27B:** 1,637 total units trained (80.6% T1 / 19.4% T2). Counter-play totals: 258 AA units, 91 artillery/missile units, 11 radar structures.
+- **Ornith-1.5-122B:** 1,482 total units trained (82.2% T1 / 17.8% T2). Counter-play totals: 186 AA units, 44 artillery/missile units, 1 radar structures.
+
+| Domain Share | Qwen38-27B | Ornith-1.5-122B |
+|---|---:|---:|
+| Bot | 633 (38.7%) | 751 (50.7%) |
+| Vehicle | 787 (48.1%) | 540 (36.4%) |
+| Air | 88 (5.4%) | 133 (9.0%) |
+| Fabber | 129 (7.9%) | 58 (3.9%) |
+
+**Top 6 Units Trained (Qwen38-27B):** `land/tank_heavy_armor` 339 (20.7%), `land/tank_light_laser` 253 (15.5%), `land/assault_bot_adv` 205 (12.5%), `land/bot_rail_commando` 133 (8.1%), `land/assault_bot` 106 (6.5%), `land/bot_tactical_missile` 91 (5.6%)
+
+**Top 6 Units Trained (Ornith-1.5-122B):** `land/assault_bot` 294 (19.8%), `land/tank_light_laser` 253 (17.1%), `land/assault_bot_adv` 236 (15.9%), `land/tank_heavy_armor` 194 (13.1%), `air/fighter` 91 (6.1%), `land/bot_sniper` 78 (5.3%)
+
+### 8.3 Commander Positioning, Danger Response & Kill Autopsy
+
+| Commander Telemetry | Qwen38-27B | Ornith-1.5-122B |
+|---|---:|---:|
+| Mean Distance from Home Spawn (world units) | 139.3 | 143.9 |
+| Mean Deepest Forward Push (lon; home=52, center=0) | 21.4 | 16.0 |
+| Turns Outside Base Perimeter (lon < 35) | 22.1% | 24.6% |
+| Turns Near Midfield (lon < 10) | 7.7% | 5.1% |
+| Danger Response (<85% HP retreat/repair rate) | 1.4% (71 turns) | 8.5% (153 turns) |
+| Critical Response (<50% HP retreat/repair rate) | 0.0% (6 turns) | 11.6% (95 turns) |
+| Commander Deaths (total / outside home >120u) | 6 (4 exposed) | 14 (10 exposed) |
+| Final-Turn Note Mentioned Commander Danger | 4/6 deaths | 9/14 deaths |
+
+### 8.4 LLM Cognitive Profile, Scratchpad & Rejection Forensics
+
+| LLM Behavior Metric | Qwen38-27B | Ornith-1.5-122B |
+|---|---:|---:|
+| Mean Scratchpad `note` Length | 174 chars | 132 chars |
+| Scratchpad `note` Revision Rate (changes turn-to-turn) | 94.9% | 94.9% |
+| Mean Commands / Turn | 3.50 | 3.97 |
+| Mean `resume` Assists / Turn | 0.45 | 0.33 |
+| Total Rejected Commands (across 20 games) | 6 | 48 |
+
+| Strategic Focus (% of turns mentioning topic) | Qwen38-27B | Ornith-1.5-122B |
+|---|---:|---:|
+| T2 / Tech | 43.0% | 35.2% |
+| Uplinks / Dom | 74.7% | 66.7% |
+| Eco / Stall | 56.6% | 23.7% |
+| Commander | 45.6% | 41.8% |
+| Air / AA | 39.6% | 39.9% |
+| Flank / Push | 75.5% | 77.4% |
+| Defense / Fortify | 54.1% | 28.2% |
+| Repair / Reclaim | 66.7% | 33.0% |
+| Radar / Recon | 4.2% | 2.6% |
+
+**Rejection Failure Taxonomy (All 20 Games):**
+- **Qwen38-27B:** Wrong fabber tech tier / build list: 5, Targeted enemy or foreign unit ID: 1
+- **Ornith-1.5-122B:** Targeted enemy or foreign unit ID: 16, Wrong fabber tech tier / build list: 14, Redundant or no-op command: 8, Invalid factory train request: 3, Other (#64 is not an unfinished structure or fabber (use "stop): 1
+
+### 8.5 Verbatim LLM Scratchpad Excerpts from Top Matches
+
+- **`seed208_b_ornith_vs_qwen38` | Opening (0:00) | Ornith-1.5-122B (Cyan):**
+  - *Intent:* "Build phase: turbo-expand metal with Commander+fabbers, tech to T2 factories, start T2 unit production"
+  - *Note:* "Next: verify T2 foundations complete, add more extractors on remaining metal spots, and queue T2 combined-arms (heavy tanks, artillery, T2 bots). Stage all squads at lon=5 front line as barrier nears 02:00."
+- **`seed208_b_ornith_vs_qwen38` | Mid-Game (5:00) | Ornith-1.5-122B (Cyan):**
+  - *Intent:* "Finish the abandoned Apex Walker Foundry (resume with commander), rally all forces to recapture Uplink #0 at center, and attack-move the idle AA/tank to engage the enemy vanguard."
+  - *Note:* "Next turn: push combined-arms toward Uplink #0; keep commander safe. Consider trading Uplink #2/#4 for enemy's #0/#1."
+- **`seed208_b_ornith_vs_qwen38` | Commander Crisis (10:30, HP 47%) | Ornith-1.5-122B (Cyan):**
+  - *Intent:* "Enemy combined arms (heavy tanks + flak) pushed to lon ~-2; my AA is out-ranged by their heavy tanks (130u vs my AA 145u but they kite). Concentrate all combat west to freeze Uplin"
+  - *Note:* "Push AA #875/#910 + tanks #927 to intercept enemy heavy tanks at (-6,0); keep commander and damaged units defensive. Once Uplink #1 frozen, swing south for #4."
+- **`seed208_b_ornith_vs_qwen38` | Opening (0:00) | Qwen38-27B (Amber):**
+  - *Intent:* "Expand economy and start T2 tech: build 2 more extractors, 2 energy plants, radar; queue fabber for bot_factory_adv and vehicle fabber"
+  - *Note:* "T0: Queueing metal/energy expansion + radar on commander. Fabber #34 starts bot_factory_adv (needs 157s). Fabber #36 trains fabrication_vehicle to unlock vehicle_factory_adv. Will assist T2 with commander next turn."
+- **`seed208_b_ornith_vs_qwen38` | Mid-Game (5:00) | Qwen38-27B (Amber):**
+  - *Intent:* "Reinforce Uplink #2 (-28,0) against enemy push and reclaim wrecks"
+  - *Note:* "Enemy is pushing hard on the southern flank near Uplink #2. Send idle units to defend and have fabbers reclaim nearby wrecks for metal."
+- **`seed202_a_qwen38_vs_ornith` | Opening (0:00) | Qwen38-27B (Cyan):**
+  - *Intent:* "Start T2 Bot Factory, expand metal/energy, and begin training a vehicle fabber to unlock T2 vehicles."
+  - *Note:* "Bot Fab #33 is building bot_factory_adv. Vehicle Fab #35 will build vehicle_factory_adv once the vehicle fabber is trained. Staging units at the border for 02:00 push."
+
+### 8.6 Per-Seed Mirrored Breakdown (Sweeps vs Splits)
+
+| Seed | Biome | Paired Outcome | Leg A | Leg B | Mean Peak Metal (Qwen38-27B / Ornith-1.5-122B) | Mean Destroyed (Qwen38-27B / Ornith-1.5-122B) | Mean Uplinks (Qwen38-27B / Ornith-1.5-122B) |
+|---:|---|---|---|---|---:|---:|---:|
+| 201 | tropical | **Qwen38-27B 2-0 Sweep** | qwen38 (commander, 6:38) | qwen38 (commander, 11:08) | 102 / 68 | 34,965 / 9,405 | 5.5 / 4.0 |
+| 202 | moon | **1-1 Split** | qwen38 (commander, 11:30) | ornith (commander, 8:04) | 76 / 105 | 33,622 / 34,190 | 4.0 / 4.5 |
+| 203 | ice_boss | **1-1 Split** | qwen38 (commander, 13:48) | ornith (commander, 5:16) | 79 / 121 | 50,595 / 17,320 | 4.0 / 3.5 |
+| 204 | earth | **1-1 Split** | qwen38 (commander, 6:44) | ornith (commander, 9:51) | 106 / 121 | 26,270 / 28,332 | 4.0 / 3.5 |
+| 205 | desert | **Qwen38-27B 2-0 Sweep** | qwen38 (commander, 5:25) | qwen38 (commander, 7:13) | 119 / 74 | 27,362 / 5,942 | 4.5 / 2.0 |
+| 206 | lava | **Qwen38-27B 2-0 Sweep** | qwen38 (commander, 4:36) | qwen38 (commander, 7:14) | 113 / 90 | 28,862 / 10,030 | 3.0 / 3.5 |
+| 207 | tropical | **Qwen38-27B 2-0 Sweep** | qwen38 (commander, 6:03) | qwen38 (commander, 4:56) | 82 / 154 | 22,448 / 11,160 | 1.5 / 5.0 |
+| 208 | moon | **Qwen38-27B 2-0 Sweep** | qwen38 (commander, 9:05) | qwen38 (commander, 13:01) | 92 / 129 | 54,992 / 18,315 | 6.5 / 4.0 |
+| 209 | ice_boss | **Ornith-1.5-122B 2-0 Sweep** | ornith (commander, 7:20) | ornith (commander, 9:27) | 96 / 137 | 25,832 / 27,565 | 3.5 / 5.5 |
+| 210 | earth | **1-1 Split** | ornith (commander, 6:45) | qwen38 (commander, 8:59) | 90 / 163 | 22,712 / 35,730 | 2.0 / 7.0 |
+

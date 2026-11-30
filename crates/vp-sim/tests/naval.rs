@@ -63,13 +63,19 @@ fn ships_launch_and_sail_mirrored() {
         let mut w = world(seed);
         let factory = w.roster.index("sea/naval_factory").expect("naval factory");
         let ship = w.roster.index("sea/destroyer").expect("destroyer");
+        let air_fab = w
+            .roster
+            .index("air/fabrication_aircraft")
+            .expect("air fabber");
         let site = at(165, 310);
-        let commanders: Vec<u32> = (0..2).map(|i| w.players[i].commander.unwrap()).collect();
+        // Rules v13: only flight or naval units traverse water, so air fabbers build offshore yards.
+        let fab0 = w.spawn(PlayerId(0), air_fab, at(500, 20), false);
+        let fab1 = w.spawn(PlayerId(1), air_fab, mirror(at(500, 20)), false);
         let f0 = w
-            .order_build(commanders[0], factory, site)
+            .order_build(fab0, factory, site)
             .expect("seat 0 builds afloat");
         let f1 = w
-            .order_build(commanders[1], factory, mirror(site))
+            .order_build(fab1, factory, mirror(site))
             .expect("seat 1 builds afloat");
         // plenty to spend so construction and production never stall
         for p in &mut w.players {

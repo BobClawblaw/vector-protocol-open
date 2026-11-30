@@ -9,7 +9,7 @@ Every player seat (local LLMs, frontier APIs, baseline bots, or human players) c
 ## Highlights
 
 - **100% Clean-Room Procedural Forge (`vp-forge`):** Generates 109 original units across 8 Commander chassis and Land, Air, Sea, and Orbital tiers, complete with articulated multi-node glTF 2.0 (`.glb`) models with baked vertex Ambient Occlusion, 1024x1024 combat-weathered PBR + tangent normal atlases, 6 planetary biomes, exclusive faction Commander crests, and 45 stereo 48 kHz procedural SFX clips in ~0.4 seconds.
-- **Deterministic Fixed-Point Simulation (`vp-sim`):** 20 Hz simulation in 32.32 fixed-point math with exact 180-degree polar mirror symmetry, 5 neutral Uplinks (Domination win), and 12 full-roster RTS systems (repair/assist, wreckage reclaim, storage caps, guard/patrol/stances, mines, energy-per-shot artillery, strategic nukes and anti-nuke interception, radar and stealth, linked teleporters, airlifts, drop-pod unit cannons, orbital combat, and 4-planet Solar System mode).
+- **Deterministic Fixed-Point Simulation (`vp-sim`, Rules v13):** 20 Hz simulation in 32.32 fixed-point math with exact 180-degree polar mirror symmetry, 5 neutral Uplinks (Domination win), mountain line-of-sight blocking for direct-fire ground weapons while artillery, missiles, and aircraft clear peaks, strict flight/naval-only water traversal, and 12 full-roster RTS systems (repair/assist, wreckage reclaim, storage caps, guard/patrol/stances, mines, energy-per-shot artillery, strategic nukes and anti-nuke interception, radar and stealth, linked teleporters, airlifts, drop-pod unit cannons, orbital combat, and 4-planet Solar System mode).
 - **Lifelike 3D Broadcast Renderer (`vp-viewer`):**
   - 172,800-triangle ridged-multifractal alpine mountains with tangent-projected tri-planar rock fracture and grass micro-normal shaders (`ground.wesl`), 4-octave Fresnel ripple water (`water.wesl`), 128x128 HDR cumulus-cloud sky reflections, Rayleigh/Mie aerial perspective haze, real-time SSAO, and cinema tone grading.
   - **3D Divergence-Free Curl-Noise Fluid Smoke Simulation (`smoke.wesl`):** Continuous domain-warped volumetric sunlit smoke ribbons for missiles, artillery, aircraft contrails, explosions, burning units, vehicle tread dust wakes, and base steam vents.
@@ -86,11 +86,12 @@ Verify endpoints and run a match or a paired mirrored Bench v2 series:
 | `vp-viewer` | Bevy 0.20 3D lifelike replay viewer, fluid smoke & crater VFX, Action Director, human play seat (`--play`), and lockstep MP4 recorder |
 | `vp-client` | Minimal Bevy spectator harness |
 
-## Benchmark Report & GitHub Pages
+## Reported Results & GitHub Pages
 
-- **Live GitHub Pages Dashboard:** https://bobclawblaw.github.io/vector-protocol-open/
-- **Full Reported Results (20 Games):** [`docs/RESULTS_QWEN38_VS_ORNITH.md`](docs/RESULTS_QWEN38_VS_ORNITH.md)
-- **Bench v2 Methodology:** [`docs/BENCHMARK_V2.md`](docs/BENCHMARK_V2.md)
+- **Live GitHub Pages Dashboards:**
+  - **Series #1 (Qwen38-27B vs Ornith-1.5-122B, 20 Games, Rules v12):** https://bobclawblaw.github.io/vector-protocol-open/ | [`docs/RESULTS_QWEN38_VS_ORNITH.md`](docs/RESULTS_QWEN38_VS_ORNITH.md) | 20 replays in [`results/qwen38-vs-ornith-20/`](results/qwen38-vs-ornith-20/)
+  - **Series #2 (GLM-5.3-Flash-EXL3 vs DeepSeek-V4.1-Flash-1017, 20 Games, Rules v12):** https://bobclawblaw.github.io/vector-protocol-open/glm-vs-deepseek.html | [`docs/RESULTS_GLM_VS_DEEPSEEK.md`](docs/RESULTS_GLM_VS_DEEPSEEK.md) | 20 replays in [`results/glm-vs-deepseek-20/`](results/glm-vs-deepseek-20/)
+- **Bench v2 Methodology & Deep Log Analysis:** [`docs/BENCHMARK_V2.md`](docs/BENCHMARK_V2.md) and [`scripts/deep_analysis.py`](scripts/deep_analysis.py)
 
 ## License
 

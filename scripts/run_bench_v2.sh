@@ -64,4 +64,12 @@ python3 "$ROOT/scripts/bench_v2_report.py" "$OUT" \
   --repo-root "$ROOT" \
   --viewer "$ROOT/target/release/vp-viewer"
 
+if [[ ${#LIST[@]} -eq 2 && -f "$OUT/analysis.json" && -d "$OUT/consoles" ]]; then
+  echo "== Running standard post-series deep gameplay & LLM behavioral analysis"
+  M0="$(echo "${LIST[0]}" | xargs)"
+  M1="$(echo "${LIST[1]}" | xargs)"
+  python3 "$ROOT/scripts/deep_analysis.py" "$OUT" \
+    --model-a "$M0" --disp-a "$M0" --model-b "$M1" --disp-b "$M1"
+fi
+
 echo "== Bench v2 complete: $OUT/REPORT.md"

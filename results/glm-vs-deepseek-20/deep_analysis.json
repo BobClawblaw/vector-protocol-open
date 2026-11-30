@@ -1,0 +1,1253 @@
+{
+  "model_a": "glm",
+  "model_b": "deepseek",
+  "models": {
+    "glm": {
+      "display": "GLM-5.3-Flash-EXL3",
+      "total_windows": 1096,
+      "economy": {
+        "metal_stall_pct": 3.5,
+        "metal_float_pct": 63.9,
+        "energy_stall_pct": 0.0,
+        "curves": [
+          {
+            "t_min": 0,
+            "n_games": 120,
+            "metal_in": 61.6,
+            "units": 19.5,
+            "score": 18995.0,
+            "energy_in": 4828.0
+          },
+          {
+            "t_min": 1,
+            "n_games": 120,
+            "metal_in": 98.9,
+            "units": 38.3,
+            "score": 23502.0,
+            "energy_in": 5683.0
+          },
+          {
+            "t_min": 2,
+            "n_games": 120,
+            "metal_in": 137.8,
+            "units": 53.5,
+            "score": 28369.0,
+            "energy_in": 6571.0
+          },
+          {
+            "t_min": 3,
+            "n_games": 120,
+            "metal_in": 158.0,
+            "units": 51.5,
+            "score": 34742.0,
+            "energy_in": 7315.0
+          },
+          {
+            "t_min": 4,
+            "n_games": 115,
+            "metal_in": 166.1,
+            "units": 46.5,
+            "score": 41519.0,
+            "energy_in": 7623.0
+          },
+          {
+            "t_min": 5,
+            "n_games": 111,
+            "metal_in": 167.1,
+            "units": 39.5,
+            "score": 47403.0,
+            "energy_in": 7664.0
+          },
+          {
+            "t_min": 6,
+            "n_games": 102,
+            "metal_in": 164.5,
+            "units": 39.4,
+            "score": 54324.0,
+            "energy_in": 7670.0
+          },
+          {
+            "t_min": 7,
+            "n_games": 73,
+            "metal_in": 157.0,
+            "units": 34.8,
+            "score": 57133.0,
+            "energy_in": 7399.0
+          },
+          {
+            "t_min": 8,
+            "n_games": 57,
+            "metal_in": 164.5,
+            "units": 40.7,
+            "score": 68043.0,
+            "energy_in": 8005.0
+          },
+          {
+            "t_min": 9,
+            "n_games": 43,
+            "metal_in": 167.3,
+            "units": 42.9,
+            "score": 79608.0,
+            "energy_in": 8365.0
+          },
+          {
+            "t_min": 10,
+            "n_games": 40,
+            "metal_in": 167.8,
+            "units": 41.9,
+            "score": 88491,
+            "energy_in": 8532.0
+          },
+          {
+            "t_min": 11,
+            "n_games": 27,
+            "metal_in": 174.6,
+            "units": 48.9,
+            "score": 105885.0,
+            "energy_in": 8948.0
+          },
+          {
+            "t_min": 12,
+            "n_games": 48,
+            "metal_in": 169.3,
+            "units": 57.7,
+            "score": 146238.0,
+            "energy_in": 10744.0
+          }
+        ]
+      },
+      "opening": {
+        "turn1_t2_games": 13,
+        "build_phase_t2_games": 19,
+        "mean_bp_fabbers": 8.4,
+        "mean_bp_combat": 28.75,
+        "top_bp_structures": [
+          [
+            "land/metal_extractor",
+            311
+          ],
+          [
+            "land/energy_plant",
+            79
+          ],
+          [
+            "land/bot_factory_adv",
+            22
+          ],
+          [
+            "land/energy_storage",
+            15
+          ],
+          [
+            "land/metal_storage",
+            14
+          ],
+          [
+            "land/vehicle_factory_adv",
+            10
+          ],
+          [
+            "land/radar",
+            9
+          ],
+          [
+            "land/laser_defense_single",
+            4
+          ]
+        ],
+        "top_all_structures": [
+          [
+            "land/metal_extractor",
+            708
+          ],
+          [
+            "land/energy_plant",
+            118
+          ],
+          [
+            "land/metal_storage",
+            34
+          ],
+          [
+            "land/energy_storage",
+            27
+          ],
+          [
+            "land/bot_factory_adv",
+            23
+          ],
+          [
+            "land/bot_aa",
+            19
+          ],
+          [
+            "land/radar",
+            17
+          ],
+          [
+            "land/artillery_short",
+            15
+          ],
+          [
+            "land/vehicle_factory_adv",
+            15
+          ],
+          [
+            "land/laser_defense_single",
+            14
+          ]
+        ]
+      },
+      "composition": {
+        "total_trained": 2926,
+        "t1_pct": 60.4,
+        "t2_pct": 39.6,
+        "domains": {
+          "Bot": {
+            "count": 1503,
+            "pct": 51.4
+          },
+          "Vehicle": {
+            "count": 953,
+            "pct": 32.6
+          },
+          "Air": {
+            "count": 276,
+            "pct": 9.4
+          },
+          "Fabber": {
+            "count": 194,
+            "pct": 6.6
+          }
+        },
+        "top_units": [
+          [
+            "land/assault_bot_adv",
+            817,
+            27.9
+          ],
+          [
+            "land/assault_bot",
+            332,
+            11.3
+          ],
+          [
+            "land/tank_light_laser",
+            316,
+            10.8
+          ],
+          [
+            "air/fighter",
+            227,
+            7.8
+          ],
+          [
+            "land/tank_laser_adv",
+            214,
+            7.3
+          ],
+          [
+            "land/bot_aa",
+            150,
+            5.1
+          ],
+          [
+            "land/tank_armor",
+            142,
+            4.9
+          ],
+          [
+            "land/aa_missile_vehicle",
+            126,
+            4.3
+          ],
+          [
+            "land/tank_heavy_armor",
+            125,
+            4.3
+          ],
+          [
+            "land/bot_flak_adv",
+            119,
+            4.1
+          ]
+        ],
+        "counter_play": {
+          "aa_units_trained": 643,
+          "arty_structures_built": 15,
+          "radar_built": 17,
+          "aa_turrets_built": 24,
+          "arty_units_trained": 20
+        }
+      },
+      "commander": {
+        "mean_dist_from_home": 139.8,
+        "mean_deepest_lon": 23.8,
+        "pct_turns_past_perimeter": 22.8,
+        "pct_turns_near_midfield": 5.7,
+        "pct_turns_enemy_half": 0.0,
+        "danger_turns_lt85": 82,
+        "danger_react_lt85_pct": 14.6,
+        "danger_turns_lt50": 25,
+        "danger_react_lt50_pct": 32.0
+      },
+      "cognition": {
+        "mean_note_chars": 218.0,
+        "mean_intent_chars": 82.2,
+        "note_revision_pct": 95.6,
+        "mean_cmds_per_turn": 6.43,
+        "mean_resumes_per_turn": 1.69,
+        "topics_pct": {
+          "T2 / Tech": 46.6,
+          "Uplinks / Dom": 88.2,
+          "Eco / Stall": 48.5,
+          "Commander": 26.9,
+          "Air / AA": 48.5,
+          "Flank / Push": 89.7,
+          "Defense / Fortify": 38.1,
+          "Repair / Reclaim": 38.4,
+          "Radar / Recon": 6.6
+        },
+        "phase_tokens": {
+          "Build (0-2m)": 289.6,
+          "Early (2-5m)": 295.4,
+          "Mid (5-9m)": 240.6,
+          "Late (9m+)": 241.6
+        },
+        "phase_latency_s": {
+          "Build (0-2m)": 12.46,
+          "Early (2-5m)": 14.7,
+          "Mid (5-9m)": 12.05,
+          "Late (9m+)": 13.15
+        },
+        "total_rejections": 30,
+        "rejection_breakdown": [
+          [
+            "Wrong fabber tech tier / build list",
+            15
+          ],
+          [
+            "Targeted enemy or foreign unit ID",
+            5
+          ],
+          [
+            "Stale or destroyed unit ID",
+            5
+          ],
+          [
+            "Off-spot or taken metal extractor",
+            4
+          ],
+          [
+            "Blocked or invalid terrain placement",
+            1
+          ]
+        ],
+        "rejection_examples": {
+          "Wrong fabber tech tier / build list": [
+            "seed201_b_deepseek_vs_glm w6: land/fabrication_bot cannot build land/vehicle_factory_adv  -  requires air/fabrication_aircraft_adv or land/f",
+            "seed201_b_deepseek_vs_glm w8: land/fabrication_bot cannot build land/vehicle_factory_adv  -  requires air/fabrication_aircraft_adv or land/f"
+          ],
+          "Off-spot or taken metal extractor": [
+            "seed202_a_glm_vs_deepseek w32: metal extractor must be placed on a metal spot",
+            "seed202_a_glm_vs_deepseek w32: metal extractor must be placed on a metal spot"
+          ],
+          "Targeted enemy or foreign unit ID": [
+            "seed202_b_deepseek_vs_glm w54: move ids belong to the enemy",
+            "seed203_b_deepseek_vs_glm w47: move ids belong to the enemy"
+          ],
+          "Stale or destroyed unit ID": [
+            "seed203_b_deepseek_vs_glm w45: unknown unit def land/m extractor",
+            "seed203_b_deepseek_vs_glm w45: unknown unit def land/m extractor"
+          ],
+          "Blocked or invalid terrain placement": [
+            "seed205_b_deepseek_vs_glm w25: must be built on open ground, clear of rock and water"
+          ]
+        }
+      }
+    },
+    "deepseek": {
+      "display": "DeepSeek-V4.1-Flash-1017",
+      "total_windows": 1096,
+      "economy": {
+        "metal_stall_pct": 26.3,
+        "metal_float_pct": 38.8,
+        "energy_stall_pct": 0.4,
+        "curves": [
+          {
+            "t_min": 0,
+            "n_games": 120,
+            "metal_in": 57.5,
+            "units": 22.7,
+            "score": 20630.0,
+            "energy_in": 4638.0
+          },
+          {
+            "t_min": 1,
+            "n_games": 120,
+            "metal_in": 78.8,
+            "units": 41.5,
+            "score": 26472.0,
+            "energy_in": 4958.0
+          },
+          {
+            "t_min": 2,
+            "n_games": 120,
+            "metal_in": 108.0,
+            "units": 51.4,
+            "score": 29890.0,
+            "energy_in": 6062.0
+          },
+          {
+            "t_min": 3,
+            "n_games": 120,
+            "metal_in": 140.0,
+            "units": 47.5,
+            "score": 34696.0,
+            "energy_in": 7292.0
+          },
+          {
+            "t_min": 4,
+            "n_games": 115,
+            "metal_in": 167.5,
+            "units": 45.6,
+            "score": 42263.0,
+            "energy_in": 8245.0
+          },
+          {
+            "t_min": 5,
+            "n_games": 111,
+            "metal_in": 193.1,
+            "units": 45.2,
+            "score": 51994.0,
+            "energy_in": 9044.0
+          },
+          {
+            "t_min": 6,
+            "n_games": 102,
+            "metal_in": 204.7,
+            "units": 42.5,
+            "score": 60258.0,
+            "energy_in": 9674.0
+          },
+          {
+            "t_min": 7,
+            "n_games": 73,
+            "metal_in": 217.4,
+            "units": 44.3,
+            "score": 72431.0,
+            "energy_in": 10582.0
+          },
+          {
+            "t_min": 8,
+            "n_games": 57,
+            "metal_in": 207.5,
+            "units": 39.3,
+            "score": 76805.0,
+            "energy_in": 10823.0
+          },
+          {
+            "t_min": 9,
+            "n_games": 43,
+            "metal_in": 201.5,
+            "units": 34.3,
+            "score": 82980.0,
+            "energy_in": 11026.0
+          },
+          {
+            "t_min": 10,
+            "n_games": 40,
+            "metal_in": 203.2,
+            "units": 29.7,
+            "score": 89441.0,
+            "energy_in": 11625.0
+          },
+          {
+            "t_min": 11,
+            "n_games": 27,
+            "metal_in": 191.5,
+            "units": 23.8,
+            "score": 83220.0,
+            "energy_in": 9980.0
+          },
+          {
+            "t_min": 12,
+            "n_games": 48,
+            "metal_in": 131.5,
+            "units": 17.1,
+            "score": 76857.0,
+            "energy_in": 7999.0
+          }
+        ]
+      },
+      "opening": {
+        "turn1_t2_games": 20,
+        "build_phase_t2_games": 20,
+        "mean_bp_fabbers": 2.65,
+        "mean_bp_combat": 54.05,
+        "top_bp_structures": [
+          [
+            "land/metal_extractor",
+            439
+          ],
+          [
+            "land/energy_plant",
+            128
+          ],
+          [
+            "land/bot_factory_adv",
+            21
+          ],
+          [
+            "land/vehicle_factory_adv",
+            19
+          ],
+          [
+            "land/energy_storage",
+            7
+          ],
+          [
+            "land/radar",
+            5
+          ],
+          [
+            "land/metal_storage",
+            3
+          ],
+          [
+            "air/air_factory_adv",
+            1
+          ]
+        ],
+        "top_all_structures": [
+          [
+            "land/metal_extractor",
+            1403
+          ],
+          [
+            "land/energy_plant",
+            287
+          ],
+          [
+            "land/energy_storage",
+            59
+          ],
+          [
+            "land/metal_storage",
+            42
+          ],
+          [
+            "land/air_defense",
+            28
+          ],
+          [
+            "land/bot_factory_adv",
+            23
+          ],
+          [
+            "land/radar",
+            21
+          ],
+          [
+            "land/vehicle_factory_adv",
+            19
+          ],
+          [
+            "land/artillery_short",
+            8
+          ],
+          [
+            "land/laser_defense",
+            3
+          ]
+        ]
+      },
+      "composition": {
+        "total_trained": 7714,
+        "t1_pct": 72.0,
+        "t2_pct": 28.0,
+        "domains": {
+          "Vehicle": {
+            "count": 3070,
+            "pct": 39.8
+          },
+          "Bot": {
+            "count": 2752,
+            "pct": 35.7
+          },
+          "Air": {
+            "count": 1814,
+            "pct": 23.5
+          },
+          "Fabber": {
+            "count": 78,
+            "pct": 1.0
+          }
+        },
+        "top_units": [
+          [
+            "land/assault_bot_adv",
+            1736,
+            22.5
+          ],
+          [
+            "air/fighter",
+            1378,
+            17.9
+          ],
+          [
+            "land/tank_heavy_armor",
+            1311,
+            17.0
+          ],
+          [
+            "land/tank_armor",
+            1143,
+            14.8
+          ],
+          [
+            "air/bomber",
+            428,
+            5.5
+          ],
+          [
+            "land/bot_flak_adv",
+            377,
+            4.9
+          ],
+          [
+            "land/assault_bot",
+            327,
+            4.2
+          ],
+          [
+            "land/tank_light_laser",
+            253,
+            3.3
+          ],
+          [
+            "land/bot_sniper",
+            208,
+            2.7
+          ],
+          [
+            "land/tank_flak",
+            207,
+            2.7
+          ]
+        ],
+        "counter_play": {
+          "aa_units_trained": 2106,
+          "radar_built": 21,
+          "aa_turrets_built": 28,
+          "arty_units_trained": 77,
+          "arty_structures_built": 8
+        }
+      },
+      "commander": {
+        "mean_dist_from_home": 170.0,
+        "mean_deepest_lon": 11.4,
+        "pct_turns_past_perimeter": 24.4,
+        "pct_turns_near_midfield": 9.0,
+        "pct_turns_enemy_half": 4.1,
+        "danger_turns_lt85": 64,
+        "danger_react_lt85_pct": 12.5,
+        "danger_turns_lt50": 6,
+        "danger_react_lt50_pct": 50.0
+      },
+      "cognition": {
+        "mean_note_chars": 192.6,
+        "mean_intent_chars": 77.0,
+        "note_revision_pct": 94.3,
+        "mean_cmds_per_turn": 14.11,
+        "mean_resumes_per_turn": 5.52,
+        "topics_pct": {
+          "T2 / Tech": 84.3,
+          "Uplinks / Dom": 77.4,
+          "Eco / Stall": 65.5,
+          "Commander": 63.4,
+          "Air / AA": 31.5,
+          "Flank / Push": 86.5,
+          "Defense / Fortify": 32.1,
+          "Repair / Reclaim": 49.8,
+          "Radar / Recon": 8.5
+        },
+        "phase_tokens": {
+          "Build (0-2m)": 324.9,
+          "Early (2-5m)": 438.8,
+          "Mid (5-9m)": 417.1,
+          "Late (9m+)": 415.2
+        },
+        "phase_latency_s": {
+          "Build (0-2m)": 11.72,
+          "Early (2-5m)": 15.92,
+          "Mid (5-9m)": 15.54,
+          "Late (9m+)": 13.99
+        },
+        "total_rejections": 32,
+        "rejection_breakdown": [
+          [
+            "Stale or destroyed unit ID",
+            10
+          ],
+          [
+            "Fabber 12-slot build queue full",
+            9
+          ],
+          [
+            "Invalid fabber domain assist (e.g. orbital on surface)",
+            6
+          ],
+          [
+            "Wrong fabber tech tier / build list",
+            4
+          ],
+          [
+            "Off-spot or taken metal extractor",
+            3
+          ]
+        ],
+        "rejection_examples": {
+          "Fabber 12-slot build queue full": [
+            "seed202_a_glm_vs_deepseek w31: fabber #2 build queue is full (12 structures)",
+            "seed202_a_glm_vs_deepseek w31: fabber #2 build queue is full (12 structures)"
+          ],
+          "Off-spot or taken metal extractor": [
+            "seed203_a_glm_vs_deepseek w31: metal extractor must be placed on a metal spot",
+            "seed203_a_glm_vs_deepseek w31: metal extractor must be placed on a metal spot"
+          ],
+          "Stale or destroyed unit ID": [
+            "seed204_b_deepseek_vs_glm w65: body #3 does not exist or is destroyed",
+            "seed204_b_deepseek_vs_glm w66: body #3 does not exist or is destroyed"
+          ],
+          "Wrong fabber tech tier / build list": [
+            "seed204_b_deepseek_vs_glm w65: orbital/orbital_fabrication_bot cannot build land/metal_extractor  -  requires air/fabrication_aircraft or air",
+            "seed204_b_deepseek_vs_glm w68: land/vehicle_factory cannot build land/tank_heavy_armor - requires land/vehicle_factory_adv to train"
+          ],
+          "Invalid fabber domain assist (e.g. orbital on surface)": [
+            "seed204_b_deepseek_vs_glm w66: orbital/orbital_fabrication_bot cannot assist surface structure land/energy_plant",
+            "seed204_b_deepseek_vs_glm w66: orbital/orbital_fabrication_bot cannot assist surface structure land/energy_plant"
+          ]
+        }
+      }
+    }
+  },
+  "commander_autopsy": {
+    "glm": {
+      "commander_deaths": 8,
+      "mean_dist_at_death": 239.8,
+      "deaths_outside_home": 4,
+      "aware_in_final_turn": 5,
+      "cases": [
+        {
+          "match": "seed203_a_glm_vs_deepseek",
+          "seed": 203,
+          "leg": "A",
+          "loser": "glm",
+          "winner": "deepseek",
+          "duration_s": 502.9,
+          "last_cmd_lon": 53.2,
+          "dist_from_home": 44.6,
+          "hp_trail": [
+            100,
+            86,
+            67,
+            15
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Fight off enemy ground invasion of my base with all 19 fighters while commander rebuilds economy"
+        },
+        {
+          "match": "seed204_a_glm_vs_deepseek",
+          "seed": 204,
+          "leg": "A",
+          "loser": "glm",
+          "winner": "deepseek",
+          "duration_s": 324.8,
+          "last_cmd_lon": 2.6,
+          "dist_from_home": 494.0,
+          "hp_trail": [
+            86,
+            72,
+            51,
+            21
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Consolidate at Uplink #0, repair wounded Centurion, keep staging squad reinforcing, bombers hunt south"
+        },
+        {
+          "match": "seed205_a_glm_vs_deepseek",
+          "seed": 205,
+          "leg": "A",
+          "loser": "glm",
+          "winner": "deepseek",
+          "duration_s": 526.9,
+          "last_cmd_lon": 18.0,
+          "dist_from_home": 342.3,
+          "hp_trail": [
+            67,
+            67,
+            67,
+            61
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Regroup army and swing to Uplink #2 flank while factories keep producing"
+        },
+        {
+          "match": "seed205_b_deepseek_vs_glm",
+          "seed": 205,
+          "leg": "B",
+          "loser": "glm",
+          "winner": "deepseek",
+          "duration_s": 476.3,
+          "last_cmd_lon": 13.5,
+          "dist_from_home": 387.1,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            85
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Regroup strike force south of center to retake Uplink #0"
+        },
+        {
+          "match": "seed207_a_glm_vs_deepseek",
+          "seed": 207,
+          "leg": "A",
+          "loser": "glm",
+          "winner": "deepseek",
+          "duration_s": 481.1,
+          "last_cmd_lon": 52.0,
+          "dist_from_home": 0.0,
+          "hp_trail": [
+            100,
+            93,
+            22,
+            6
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Defend base: keep wounded commander safe, rally air force to strike the enemy ground push"
+        },
+        {
+          "match": "seed208_a_glm_vs_deepseek",
+          "seed": 208,
+          "leg": "A",
+          "loser": "glm",
+          "winner": "deepseek",
+          "duration_s": 397.9,
+          "last_cmd_lon": 41.8,
+          "dist_from_home": 103.0,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            89
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Defend home base from enemy push, finish bot factory, rebuild extractors"
+        },
+        {
+          "match": "seed210_a_glm_vs_deepseek",
+          "seed": 210,
+          "leg": "A",
+          "loser": "glm",
+          "winner": "deepseek",
+          "duration_s": 412.9,
+          "last_cmd_lon": 8.0,
+          "dist_from_home": 440.0,
+          "hp_trail": [
+            100,
+            100,
+            78,
+            29
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Defend Uplink 0 with all combat units; keep economy and factory queue rolling"
+        },
+        {
+          "match": "seed210_b_deepseek_vs_glm",
+          "seed": 210,
+          "leg": "B",
+          "loser": "glm",
+          "winner": "deepseek",
+          "duration_s": 665.7,
+          "last_cmd_lon": 43.1,
+          "dist_from_home": 107.3,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            91
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": ""
+        }
+      ]
+    },
+    "deepseek": {
+      "commander_deaths": 9,
+      "mean_dist_at_death": 287.4,
+      "deaths_outside_home": 5,
+      "aware_in_final_turn": 6,
+      "cases": [
+        {
+          "match": "seed201_a_glm_vs_deepseek",
+          "seed": 201,
+          "leg": "A",
+          "loser": "deepseek",
+          "winner": "glm",
+          "duration_s": 711.0,
+          "last_cmd_lon": 33.0,
+          "dist_from_home": 237.8,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            5
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Push Uplink #1 and #3, consolidate army, keep production"
+        },
+        {
+          "match": "seed201_b_deepseek_vs_glm",
+          "seed": 201,
+          "leg": "B",
+          "loser": "deepseek",
+          "winner": "glm",
+          "duration_s": 248.6,
+          "last_cmd_lon": 51.8,
+          "dist_from_home": 41.0,
+          "hp_trail": [
+            100,
+            100,
+            82,
+            62
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Rebuild economy, defend home from enemy push, hold uplinks"
+        },
+        {
+          "match": "seed202_a_glm_vs_deepseek",
+          "seed": 202,
+          "leg": "A",
+          "loser": "deepseek",
+          "winner": "glm",
+          "duration_s": 411.1,
+          "last_cmd_lon": -11.6,
+          "dist_from_home": 668.5,
+          "hp_trail": [
+            99,
+            84,
+            53,
+            7
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Finish Commander builds, guard T2 factory, push army toward Uplink #3"
+        },
+        {
+          "match": "seed202_b_deepseek_vs_glm",
+          "seed": 202,
+          "leg": "B",
+          "loser": "deepseek",
+          "winner": "glm",
+          "duration_s": 760.3,
+          "last_cmd_lon": 9.1,
+          "dist_from_home": 429.1,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            2
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Consolidate army at Uplink #0, keep production flowing, finish key structures"
+        },
+        {
+          "match": "seed203_b_deepseek_vs_glm",
+          "seed": 203,
+          "leg": "B",
+          "loser": "deepseek",
+          "winner": "glm",
+          "duration_s": 547.1,
+          "last_cmd_lon": -0.4,
+          "dist_from_home": 524.5,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            100
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Consolidate idle combat units and push east toward Uplink #2; keep factories producing; put idle fabbers to work on metal spots and wreck reclaim"
+        },
+        {
+          "match": "seed204_b_deepseek_vs_glm",
+          "seed": 204,
+          "leg": "B",
+          "loser": "deepseek",
+          "winner": "glm",
+          "duration_s": 677.6,
+          "last_cmd_lon": 43.3,
+          "dist_from_home": 87.8,
+          "hp_trail": [
+            89,
+            89,
+            89,
+            89
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Rebuild economy, finish orbital factory, push army to enemy commander"
+        },
+        {
+          "match": "seed206_b_deepseek_vs_glm",
+          "seed": 206,
+          "leg": "B",
+          "loser": "deepseek",
+          "winner": "glm",
+          "duration_s": 393.5,
+          "last_cmd_lon": 45.5,
+          "dist_from_home": 66.9,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            50
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Reinforce southern front at Uplink #4, finish queued builds, keep T2 production flowing"
+        },
+        {
+          "match": "seed208_b_deepseek_vs_glm",
+          "seed": 208,
+          "leg": "B",
+          "loser": "deepseek",
+          "winner": "glm",
+          "duration_s": 422.7,
+          "last_cmd_lon": 44.8,
+          "dist_from_home": 72.0,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            67
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Restart stalled builds, boost T2 factory, push center"
+        },
+        {
+          "match": "seed209_b_deepseek_vs_glm",
+          "seed": 209,
+          "leg": "B",
+          "loser": "deepseek",
+          "winner": "glm",
+          "duration_s": 399.6,
+          "last_cmd_lon": 7.2,
+          "dist_from_home": 458.8,
+          "hp_trail": [
+            99,
+            99,
+            99,
+            100
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Finish remote extractors, reclaim wrecks, push AA-supported force to Uplink #4"
+        }
+      ]
+    }
+  },
+  "per_seed": [
+    {
+      "seed": 201,
+      "biome": "tropical",
+      "outcome": "GLM-5.3-Flash-EXL3 2-0 Sweep",
+      "leg_a": "glm (commander, 11:51)",
+      "leg_b": "glm (commander, 4:08)",
+      "metal_a": 173.0,
+      "metal_b": 166.2,
+      "destr_a": 40938,
+      "destr_b": 15480,
+      "uplinks_a": 4.5,
+      "uplinks_b": 4
+    },
+    {
+      "seed": 202,
+      "biome": "moon",
+      "outcome": "GLM-5.3-Flash-EXL3 2-0 Sweep",
+      "leg_a": "glm (commander, 6:51)",
+      "leg_b": "glm (commander, 12:40)",
+      "metal_a": 233.0,
+      "metal_b": 171.5,
+      "destr_a": 58698,
+      "destr_b": 24845,
+      "uplinks_a": 6.5,
+      "uplinks_b": 5
+    },
+    {
+      "seed": 203,
+      "biome": "ice_boss",
+      "outcome": "1-1 Split",
+      "leg_a": "deepseek (commander, 8:22)",
+      "leg_b": "glm (commander, 9:07)",
+      "metal_a": 174.5,
+      "metal_b": 248.0,
+      "destr_a": 28572,
+      "destr_b": 33430,
+      "uplinks_a": 3,
+      "uplinks_b": 3.5
+    },
+    {
+      "seed": 204,
+      "biome": "earth",
+      "outcome": "1-1 Split",
+      "leg_a": "deepseek (commander, 5:24)",
+      "leg_b": "glm (commander, 11:17)",
+      "metal_a": 203.8,
+      "metal_b": 227.8,
+      "destr_a": 44120,
+      "destr_b": 30812,
+      "uplinks_a": 4.5,
+      "uplinks_b": 5.5
+    },
+    {
+      "seed": 205,
+      "biome": "desert",
+      "outcome": "DeepSeek-V4.1-Flash-1017 2-0 Sweep",
+      "leg_a": "deepseek (commander, 8:46)",
+      "leg_b": "deepseek (commander, 7:56)",
+      "metal_a": 178.2,
+      "metal_b": 253.2,
+      "destr_a": 20132,
+      "destr_b": 47385,
+      "uplinks_a": 5,
+      "uplinks_b": 7.5
+    },
+    {
+      "seed": 206,
+      "biome": "lava",
+      "outcome": "1-1 Split",
+      "leg_a": "deepseek (domination, 10:37)",
+      "leg_b": "glm (commander, 6:33)",
+      "metal_a": 162.5,
+      "metal_b": 179.8,
+      "destr_a": 35695,
+      "destr_b": 33178,
+      "uplinks_a": 3,
+      "uplinks_b": 4
+    },
+    {
+      "seed": 207,
+      "biome": "tropical",
+      "outcome": "DeepSeek-V4.1-Flash-1017 2-0 Sweep",
+      "leg_a": "deepseek (commander, 8:01)",
+      "leg_b": "deepseek (domination, 12:55)",
+      "metal_a": 190.2,
+      "metal_b": 301.2,
+      "destr_a": 37638,
+      "destr_b": 57342,
+      "uplinks_a": 3.5,
+      "uplinks_b": 5.5
+    },
+    {
+      "seed": 208,
+      "biome": "moon",
+      "outcome": "1-1 Split",
+      "leg_a": "deepseek (commander, 6:37)",
+      "leg_b": "glm (commander, 7:02)",
+      "metal_a": 193.2,
+      "metal_b": 188.0,
+      "destr_a": 28880,
+      "destr_b": 25585,
+      "uplinks_a": 4,
+      "uplinks_b": 4
+    },
+    {
+      "seed": 209,
+      "biome": "ice_boss",
+      "outcome": "GLM-5.3-Flash-EXL3 2-0 Sweep",
+      "leg_a": "glm (domination, 18:08)",
+      "leg_b": "glm (commander, 6:39)",
+      "metal_a": 176.0,
+      "metal_b": 201.5,
+      "destr_a": 82712,
+      "destr_b": 21855,
+      "uplinks_a": 7,
+      "uplinks_b": 5
+    },
+    {
+      "seed": 210,
+      "biome": "earth",
+      "outcome": "DeepSeek-V4.1-Flash-1017 2-0 Sweep",
+      "leg_a": "deepseek (commander, 6:52)",
+      "leg_b": "deepseek (commander, 11:05)",
+      "metal_a": 208.2,
+      "metal_b": 271.2,
+      "destr_a": 16812,
+      "destr_b": 51642,
+      "uplinks_a": 3.5,
+      "uplinks_b": 6.5
+    }
+  ],
+  "curated_quotes": [
+    {
+      "match": "seed204_b_deepseek_vs_glm",
+      "phase": "Opening (0:00)",
+      "window": 1,
+      "agent": "deepseek",
+      "display": "DeepSeek-V4.1-Flash-1017",
+      "seat": "Cyan",
+      "intent": "Kick off T2 bot factory, expand economy, and start unit production",
+      "note": "Build bot_factory_adv with both fabbers assisting, add metal extractors on nearby spots, queue units in existing factories, then tech to vehicle/air T2."
+    },
+    {
+      "match": "seed204_b_deepseek_vs_glm",
+      "phase": "Mid-Game (5:00)",
+      "window": 31,
+      "agent": "deepseek",
+      "display": "DeepSeek-V4.1-Flash-1017",
+      "seat": "Cyan",
+      "intent": "Reinforce Uplink #3 battle, push main force to capture it, keep production flowing",
+      "note": "Main force at (-21,25) is fighting for Uplink #3 (enemy-owned). Concentrate idle combat units there to clear and hold. Keep T2 factories on repeat. Fabbers finish queued builds."
+    },
+    {
+      "match": "seed204_b_deepseek_vs_glm",
+      "phase": "Opening (0:00)",
+      "window": 1,
+      "agent": "glm",
+      "display": "GLM-5.3-Flash-EXL3",
+      "seat": "Amber",
+      "intent": "Expand economy, start T2 bot factory, train fabbers & staging units",
+      "note": "Build phase: fabbers expand mexes/energy, commander assists bot_factory_adv. Train fab vehicle + assault bots at vehicle factory. Stage army at lon~20 for 02:00 push toward Uplink #1 (28,0)."
+    },
+    {
+      "match": "seed204_b_deepseek_vs_glm",
+      "phase": "Mid-Game (5:00)",
+      "window": 31,
+      "agent": "glm",
+      "display": "GLM-5.3-Flash-EXL3",
+      "seat": "Amber",
+      "intent": "Consolidate strike force on Uplink #3, contest Uplink #0, counter enemy fighter swarm, keep T2 production flowing",
+      "note": "Strike force converges (20,-25) then attack-moves to #0 (0,0). Enemy fighter swarm near (22,-15)  -  keep fighters on patrol over #3/#0 corridor. Fabbers keep reclaiming wrecks. Watch for enemy push toward #3; if they take it, regroup at (14,-12)."
+    },
+    {
+      "match": "seed204_b_deepseek_vs_glm",
+      "phase": "Commander Crisis (7:30, HP 36%)",
+      "window": 46,
+      "agent": "glm",
+      "display": "GLM-5.3-Flash-EXL3",
+      "seat": "Amber",
+      "intent": "Finish center fight, capture Uplink #0, then push to #1",
+      "note": "Air blob nearly dead; keep Centurions/Lancers on #695/#733. Once #0 clears, send #794/#796/#810/#816/#825 group to capture #0 then push toward #1 (28,0). Keep factories on repeat; watch enemy Paladins near (2,-6)."
+    },
+    {
+      "match": "seed207_b_deepseek_vs_glm",
+      "phase": "Opening (0:00)",
+      "window": 1,
+      "agent": "deepseek",
+      "display": "DeepSeek-V4.1-Flash-1017",
+      "seat": "Cyan",
+      "intent": "Start T2 bot factory, expand metal, train fabbers/vehicles",
+      "note": "Queue bot_factory_adv via both fabbers+commander assist; build extractors at nearby spots; train fab vehicle then vehicle_factory_adv; keep staging army."
+    }
+  ]
+}

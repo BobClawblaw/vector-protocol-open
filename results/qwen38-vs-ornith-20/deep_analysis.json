@@ -1,0 +1,1323 @@
+{
+  "model_a": "qwen38",
+  "model_b": "ornith",
+  "models": {
+    "qwen38": {
+      "display": "Qwen38-27B",
+      "total_windows": 989,
+      "economy": {
+        "metal_stall_pct": 34.7,
+        "metal_float_pct": 18.7,
+        "energy_stall_pct": 0.0,
+        "curves": [
+          {
+            "t_min": 0,
+            "n_games": 120,
+            "metal_in": 55.6,
+            "units": 17.0,
+            "score": 18607.0,
+            "energy_in": 4795.0
+          },
+          {
+            "t_min": 1,
+            "n_games": 120,
+            "metal_in": 65.0,
+            "units": 27.9,
+            "score": 23094.0,
+            "energy_in": 5570.0
+          },
+          {
+            "t_min": 2,
+            "n_games": 120,
+            "metal_in": 73.4,
+            "units": 28.1,
+            "score": 25502.0,
+            "energy_in": 6260.0
+          },
+          {
+            "t_min": 3,
+            "n_games": 120,
+            "metal_in": 80.2,
+            "units": 28.6,
+            "score": 30420.0,
+            "energy_in": 6515.0
+          },
+          {
+            "t_min": 4,
+            "n_games": 118,
+            "metal_in": 82.0,
+            "units": 33.4,
+            "score": 37042.0,
+            "energy_in": 6647.0
+          },
+          {
+            "t_min": 5,
+            "n_games": 101,
+            "metal_in": 83.2,
+            "units": 36.2,
+            "score": 44920.0,
+            "energy_in": 6846.0
+          },
+          {
+            "t_min": 6,
+            "n_games": 87,
+            "metal_in": 84.6,
+            "units": 36.1,
+            "score": 52143.0,
+            "energy_in": 6997.0
+          },
+          {
+            "t_min": 7,
+            "n_games": 61,
+            "metal_in": 80.6,
+            "units": 36.6,
+            "score": 60884.0,
+            "energy_in": 6772.0
+          },
+          {
+            "t_min": 8,
+            "n_games": 49,
+            "metal_in": 79.9,
+            "units": 42.0,
+            "score": 70667.0,
+            "energy_in": 6348.0
+          },
+          {
+            "t_min": 9,
+            "n_games": 34,
+            "metal_in": 87.3,
+            "units": 45.1,
+            "score": 82361.0,
+            "energy_in": 6171.0
+          },
+          {
+            "t_min": 10,
+            "n_games": 24,
+            "metal_in": 90.0,
+            "units": 51.2,
+            "score": 99760.0,
+            "energy_in": 6338.0
+          },
+          {
+            "t_min": 11,
+            "n_games": 17,
+            "metal_in": 90.5,
+            "units": 56.5,
+            "score": 116970.0,
+            "energy_in": 6362.0
+          },
+          {
+            "t_min": 12,
+            "n_games": 18,
+            "metal_in": 94.3,
+            "units": 63.2,
+            "score": 145952.0,
+            "energy_in": 6319.0
+          }
+        ]
+      },
+      "opening": {
+        "turn1_t2_games": 17,
+        "build_phase_t2_games": 20,
+        "mean_bp_fabbers": 6.25,
+        "mean_bp_combat": 20.4,
+        "top_bp_structures": [
+          [
+            "land/metal_extractor",
+            71
+          ],
+          [
+            "land/energy_plant",
+            53
+          ],
+          [
+            "land/vehicle_factory_adv",
+            23
+          ],
+          [
+            "land/bot_factory_adv",
+            22
+          ],
+          [
+            "land/radar",
+            11
+          ],
+          [
+            "land/energy_storage",
+            6
+          ],
+          [
+            "air/air_factory_adv",
+            6
+          ],
+          [
+            "land/metal_storage",
+            2
+          ]
+        ],
+        "top_all_structures": [
+          [
+            "land/metal_extractor",
+            98
+          ],
+          [
+            "land/energy_plant",
+            57
+          ],
+          [
+            "land/vehicle_factory_adv",
+            24
+          ],
+          [
+            "land/bot_factory_adv",
+            22
+          ],
+          [
+            "land/radar",
+            11
+          ],
+          [
+            "land/metal_storage",
+            9
+          ],
+          [
+            "land/energy_storage",
+            7
+          ],
+          [
+            "air/air_factory_adv",
+            6
+          ],
+          [
+            "land/aa_missile_vehicle",
+            1
+          ],
+          [
+            "land/laser_defense_single",
+            1
+          ]
+        ]
+      },
+      "composition": {
+        "total_trained": 1637,
+        "t1_pct": 80.6,
+        "t2_pct": 19.4,
+        "domains": {
+          "Vehicle": {
+            "count": 787,
+            "pct": 48.1
+          },
+          "Bot": {
+            "count": 633,
+            "pct": 38.7
+          },
+          "Fabber": {
+            "count": 129,
+            "pct": 7.9
+          },
+          "Air": {
+            "count": 88,
+            "pct": 5.4
+          }
+        },
+        "top_units": [
+          [
+            "land/tank_heavy_armor",
+            339,
+            20.7
+          ],
+          [
+            "land/tank_light_laser",
+            253,
+            15.5
+          ],
+          [
+            "land/assault_bot_adv",
+            205,
+            12.5
+          ],
+          [
+            "land/bot_rail_commando",
+            133,
+            8.1
+          ],
+          [
+            "land/assault_bot",
+            106,
+            6.5
+          ],
+          [
+            "land/bot_tactical_missile",
+            91,
+            5.6
+          ],
+          [
+            "air/fighter",
+            83,
+            5.1
+          ],
+          [
+            "land/colossus_tank",
+            69,
+            4.2
+          ],
+          [
+            "land/fabrication_vehicle",
+            60,
+            3.7
+          ],
+          [
+            "land/bot_aa",
+            58,
+            3.5
+          ]
+        ],
+        "counter_play": {
+          "radar_built": 11,
+          "aa_units_trained": 258,
+          "arty_units_trained": 91,
+          "aa_turrets_built": 1
+        }
+      },
+      "commander": {
+        "mean_dist_from_home": 139.3,
+        "mean_deepest_lon": 21.4,
+        "pct_turns_past_perimeter": 22.1,
+        "pct_turns_near_midfield": 7.7,
+        "pct_turns_enemy_half": 1.7,
+        "danger_turns_lt85": 71,
+        "danger_react_lt85_pct": 1.4,
+        "danger_turns_lt50": 6,
+        "danger_react_lt50_pct": 0.0
+      },
+      "cognition": {
+        "mean_note_chars": 174.3,
+        "mean_intent_chars": 92.2,
+        "note_revision_pct": 94.9,
+        "mean_cmds_per_turn": 3.5,
+        "mean_resumes_per_turn": 0.45,
+        "topics_pct": {
+          "T2 / Tech": 43.0,
+          "Uplinks / Dom": 74.7,
+          "Eco / Stall": 56.6,
+          "Commander": 45.6,
+          "Air / AA": 39.6,
+          "Flank / Push": 75.5,
+          "Defense / Fortify": 54.1,
+          "Repair / Reclaim": 66.7,
+          "Radar / Recon": 4.2
+        },
+        "phase_tokens": {
+          "Build (0-2m)": 167.7,
+          "Early (2-5m)": 174.8,
+          "Mid (5-9m)": 165.4,
+          "Late (9m+)": 162.4
+        },
+        "phase_latency_s": {
+          "Build (0-2m)": 9.56,
+          "Early (2-5m)": 11.06,
+          "Mid (5-9m)": 10.75,
+          "Late (9m+)": 11.57
+        },
+        "total_rejections": 6,
+        "rejection_breakdown": [
+          [
+            "Wrong fabber tech tier / build list",
+            5
+          ],
+          [
+            "Targeted enemy or foreign unit ID",
+            1
+          ]
+        ],
+        "rejection_examples": {
+          "Wrong fabber tech tier / build list": [
+            "seed202_b_ornith_vs_qwen38 w2: land/fabrication_bot cannot build land/vehicle_factory_adv  -  requires air/fabrication_aircraft_adv or land/f",
+            "seed204_a_qwen38_vs_ornith w2: commanders/prime_chassis cannot build land/vehicle_factory_adv  -  requires air/fabrication_aircraft_adv or la"
+          ],
+          "Targeted enemy or foreign unit ID": [
+            "seed209_b_ornith_vs_qwen38 w7: #98 belongs to the enemy"
+          ]
+        }
+      }
+    },
+    "ornith": {
+      "display": "Ornith-1.5-122B",
+      "total_windows": 989,
+      "economy": {
+        "metal_stall_pct": 25.2,
+        "metal_float_pct": 34.8,
+        "energy_stall_pct": 0.0,
+        "curves": [
+          {
+            "t_min": 0,
+            "n_games": 120,
+            "metal_in": 55.9,
+            "units": 20.1,
+            "score": 19373.0,
+            "energy_in": 4665.0
+          },
+          {
+            "t_min": 1,
+            "n_games": 120,
+            "metal_in": 74.2,
+            "units": 38.0,
+            "score": 23408.0,
+            "energy_in": 4768.0
+          },
+          {
+            "t_min": 2,
+            "n_games": 120,
+            "metal_in": 90.8,
+            "units": 44.6,
+            "score": 26711.0,
+            "energy_in": 5175.0
+          },
+          {
+            "t_min": 3,
+            "n_games": 120,
+            "metal_in": 103.3,
+            "units": 40.8,
+            "score": 30993.0,
+            "energy_in": 5605.0
+          },
+          {
+            "t_min": 4,
+            "n_games": 118,
+            "metal_in": 108.6,
+            "units": 41.4,
+            "score": 36246.0,
+            "energy_in": 5739.0
+          },
+          {
+            "t_min": 5,
+            "n_games": 101,
+            "metal_in": 111.9,
+            "units": 36.5,
+            "score": 40749.0,
+            "energy_in": 5841.0
+          },
+          {
+            "t_min": 6,
+            "n_games": 87,
+            "metal_in": 103.4,
+            "units": 36.6,
+            "score": 46325.0,
+            "energy_in": 5779.0
+          },
+          {
+            "t_min": 7,
+            "n_games": 61,
+            "metal_in": 97.5,
+            "units": 35.4,
+            "score": 50986.0,
+            "energy_in": 5742.0
+          },
+          {
+            "t_min": 8,
+            "n_games": 49,
+            "metal_in": 101.2,
+            "units": 32.7,
+            "score": 55204.0,
+            "energy_in": 5659.0
+          },
+          {
+            "t_min": 9,
+            "n_games": 34,
+            "metal_in": 102.7,
+            "units": 35.0,
+            "score": 59527.0,
+            "energy_in": 5632.0
+          },
+          {
+            "t_min": 10,
+            "n_games": 24,
+            "metal_in": 89.2,
+            "units": 23.2,
+            "score": 54982.0,
+            "energy_in": 5354.0
+          },
+          {
+            "t_min": 11,
+            "n_games": 17,
+            "metal_in": 96.9,
+            "units": 27.5,
+            "score": 55798.0,
+            "energy_in": 5659.0
+          },
+          {
+            "t_min": 12,
+            "n_games": 18,
+            "metal_in": 105.8,
+            "units": 21.4,
+            "score": 51144.0,
+            "energy_in": 5322.0
+          }
+        ]
+      },
+      "opening": {
+        "turn1_t2_games": 12,
+        "build_phase_t2_games": 15,
+        "mean_bp_fabbers": 2.55,
+        "mean_bp_combat": 20.4,
+        "top_bp_structures": [
+          [
+            "land/metal_extractor",
+            127
+          ],
+          [
+            "land/energy_plant",
+            17
+          ],
+          [
+            "land/bot_factory_adv",
+            13
+          ],
+          [
+            "land/vehicle_factory_adv",
+            7
+          ],
+          [
+            "land/energy_storage",
+            5
+          ],
+          [
+            "land/fabrication_bot",
+            5
+          ],
+          [
+            "land/land_mine",
+            3
+          ],
+          [
+            "land/metal_storage",
+            3
+          ]
+        ],
+        "top_all_structures": [
+          [
+            "land/metal_extractor",
+            159
+          ],
+          [
+            "land/energy_plant",
+            20
+          ],
+          [
+            "land/bot_factory_adv",
+            18
+          ],
+          [
+            "land/vehicle_factory_adv",
+            11
+          ],
+          [
+            "land/energy_storage",
+            8
+          ],
+          [
+            "land/bot_tactical_missile",
+            8
+          ],
+          [
+            "land/fabrication_bot",
+            6
+          ],
+          [
+            "land/metal_storage",
+            5
+          ],
+          [
+            "land/air_defense",
+            4
+          ],
+          [
+            "land/land_mine",
+            3
+          ]
+        ]
+      },
+      "composition": {
+        "total_trained": 1482,
+        "t1_pct": 82.2,
+        "t2_pct": 17.8,
+        "domains": {
+          "Bot": {
+            "count": 751,
+            "pct": 50.7
+          },
+          "Vehicle": {
+            "count": 540,
+            "pct": 36.4
+          },
+          "Air": {
+            "count": 133,
+            "pct": 9.0
+          },
+          "Fabber": {
+            "count": 58,
+            "pct": 3.9
+          }
+        },
+        "top_units": [
+          [
+            "land/assault_bot",
+            294,
+            19.8
+          ],
+          [
+            "land/tank_light_laser",
+            253,
+            17.1
+          ],
+          [
+            "land/assault_bot_adv",
+            236,
+            15.9
+          ],
+          [
+            "land/tank_heavy_armor",
+            194,
+            13.1
+          ],
+          [
+            "air/fighter",
+            91,
+            6.1
+          ],
+          [
+            "land/bot_sniper",
+            78,
+            5.3
+          ],
+          [
+            "land/bot_aa",
+            52,
+            3.5
+          ],
+          [
+            "land/tank_armor",
+            50,
+            3.4
+          ],
+          [
+            "land/fabrication_vehicle",
+            39,
+            2.6
+          ],
+          [
+            "land/bot_tactical_missile",
+            38,
+            2.6
+          ]
+        ],
+        "counter_play": {
+          "aa_units_trained": 186,
+          "radar_built": 1,
+          "arty_units_trained": 44,
+          "arty_structures_built": 8,
+          "aa_turrets_built": 5
+        }
+      },
+      "commander": {
+        "mean_dist_from_home": 143.9,
+        "mean_deepest_lon": 16.0,
+        "pct_turns_past_perimeter": 24.6,
+        "pct_turns_near_midfield": 5.1,
+        "pct_turns_enemy_half": 2.1,
+        "danger_turns_lt85": 153,
+        "danger_react_lt85_pct": 8.5,
+        "danger_turns_lt50": 95,
+        "danger_react_lt50_pct": 11.6
+      },
+      "cognition": {
+        "mean_note_chars": 132.3,
+        "mean_intent_chars": 123.7,
+        "note_revision_pct": 94.9,
+        "mean_cmds_per_turn": 3.97,
+        "mean_resumes_per_turn": 0.33,
+        "topics_pct": {
+          "T2 / Tech": 35.2,
+          "Uplinks / Dom": 66.7,
+          "Eco / Stall": 23.7,
+          "Commander": 41.8,
+          "Air / AA": 39.9,
+          "Flank / Push": 77.4,
+          "Defense / Fortify": 28.2,
+          "Repair / Reclaim": 33.0,
+          "Radar / Recon": 2.6
+        },
+        "phase_tokens": {
+          "Build (0-2m)": 239.9,
+          "Early (2-5m)": 247.6,
+          "Mid (5-9m)": 287.8,
+          "Late (9m+)": 252.1
+        },
+        "phase_latency_s": {
+          "Build (0-2m)": 4.99,
+          "Early (2-5m)": 6.01,
+          "Mid (5-9m)": 6.13,
+          "Late (9m+)": 6.21
+        },
+        "total_rejections": 48,
+        "rejection_breakdown": [
+          [
+            "Targeted enemy or foreign unit ID",
+            16
+          ],
+          [
+            "Wrong fabber tech tier / build list",
+            14
+          ],
+          [
+            "Redundant or no-op command",
+            8
+          ],
+          [
+            "Invalid factory train request",
+            3
+          ],
+          [
+            "Other (#64 is not an unfinished structure or fabber (use \"stop)",
+            1
+          ],
+          [
+            "Other (#127 is not an unfinished structure or fabber (use \"sto)",
+            1
+          ],
+          [
+            "Other (#536 is not your transport)",
+            1
+          ],
+          [
+            "Stale or destroyed unit ID",
+            1
+          ],
+          [
+            "Other (#609 (land/tank_heavy_armor) is not a fabber)",
+            1
+          ],
+          [
+            "Other (#37 (land/tank_light_laser) is not a fabber)",
+            1
+          ],
+          [
+            "Other (no launcher #304)",
+            1
+          ]
+        ],
+        "rejection_examples": {
+          "Other (#64 is not an unfinished structure or fabber (use \"stop)": [
+            "seed201_a_qwen38_vs_ornith w21: #64 is not an unfinished structure or fabber (use \"stop\" for mobile units)"
+          ],
+          "Other (#127 is not an unfinished structure or fabber (use \"sto)": [
+            "seed201_a_qwen38_vs_ornith w21: #127 is not an unfinished structure or fabber (use \"stop\" for mobile units)"
+          ],
+          "Targeted enemy or foreign unit ID": [
+            "seed201_b_ornith_vs_qwen38 w4: #59 belongs to the enemy",
+            "seed204_a_qwen38_vs_ornith w21: move ids belong to the enemy"
+          ],
+          "Wrong fabber tech tier / build list": [
+            "seed201_b_ornith_vs_qwen38 w39: land/vehicle_factory cannot build land/tank_heavy_armor - requires land/vehicle_factory_adv to train",
+            "seed201_b_ornith_vs_qwen38 w57: land/vehicle_factory cannot build land/tank_heavy_armor - requires land/vehicle_factory_adv to train"
+          ],
+          "Redundant or no-op command": [
+            "seed203_b_ornith_vs_qwen38 w19: unknown group \"air_bomber\" (use all_combat, idle_combat, land_combat, air_combat, naval_combat, idle_land, or ",
+            "seed203_b_ornith_vs_qwen38 w19: unknown group \"air_fighter\" (use all_combat, idle_combat, land_combat, air_combat, naval_combat, idle_land, or"
+          ],
+          "Invalid factory train request": [
+            "seed207_a_qwen38_vs_ornith w1: land/vehicle_factory_adv is a structure (use cmd:\"build\" with a fabber, not \"train\")  -  requires air/fabricat",
+            "seed207_b_ornith_vs_qwen38 w4: land/vehicle_factory_adv is a structure (use cmd:\"build\" with a fabber, not \"train\")  -  requires air/fabricat"
+          ],
+          "Other (#536 is not your transport)": [
+            "seed208_a_qwen38_vs_ornith w34: #536 is not your transport"
+          ],
+          "Stale or destroyed unit ID": [
+            "seed208_a_qwen38_vs_ornith w50: unknown unit def land/bot_railcommando"
+          ],
+          "Other (#609 (land/tank_heavy_armor) is not a fabber)": [
+            "seed208_b_ornith_vs_qwen38 w62: #609 (land/tank_heavy_armor) is not a fabber"
+          ],
+          "Other (#37 (land/tank_light_laser) is not a fabber)": [
+            "seed210_b_ornith_vs_qwen38 w7: #37 (land/tank_light_laser) is not a fabber"
+          ],
+          "Other (no launcher #304)": [
+            "seed210_b_ornith_vs_qwen38 w35: no launcher #304"
+          ]
+        }
+      }
+    }
+  },
+  "commander_autopsy": {
+    "qwen38": {
+      "commander_deaths": 6,
+      "mean_dist_at_death": 171.8,
+      "deaths_outside_home": 4,
+      "aware_in_final_turn": 4,
+      "cases": [
+        {
+          "match": "seed202_b_ornith_vs_qwen38",
+          "seed": 202,
+          "leg": "B",
+          "loser": "qwen38",
+          "winner": "ornith",
+          "duration_s": 484.8,
+          "last_cmd_lon": 45.3,
+          "dist_from_home": 109.0,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            54
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Reclaim wrecks to restore metal, send gunship and commando to attack enemy cluster near (12,45), and continue production."
+        },
+        {
+          "match": "seed203_b_ornith_vs_qwen38",
+          "seed": 203,
+          "leg": "B",
+          "loser": "qwen38",
+          "winner": "ornith",
+          "duration_s": 316.8,
+          "last_cmd_lon": 43.1,
+          "dist_from_home": 96.0,
+          "hp_trail": [
+            94,
+            97,
+            55,
+            29
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Reclaim metal to unthrottle, defend base against enemy push, and continue T2 production."
+        },
+        {
+          "match": "seed204_b_ornith_vs_qwen38",
+          "seed": 204,
+          "leg": "B",
+          "loser": "qwen38",
+          "winner": "ornith",
+          "duration_s": 591.3,
+          "last_cmd_lon": 34.9,
+          "dist_from_home": 173.6,
+          "hp_trail": [
+            100,
+            86,
+            59,
+            16
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Reclaim metal to recover economy, defend Uplink #1 with air, and push ground units toward central Uplink #0."
+        },
+        {
+          "match": "seed209_a_qwen38_vs_ornith",
+          "seed": 209,
+          "leg": "A",
+          "loser": "qwen38",
+          "winner": "ornith",
+          "duration_s": 440.1,
+          "last_cmd_lon": 25.7,
+          "dist_from_home": 267.5,
+          "hp_trail": [
+            71,
+            64,
+            45,
+            1
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Reinforce Uplink #4 with air, push ground to center, and train more Colossus tanks."
+        },
+        {
+          "match": "seed209_b_ornith_vs_qwen38",
+          "seed": 209,
+          "leg": "B",
+          "loser": "qwen38",
+          "winner": "ornith",
+          "duration_s": 567.3,
+          "last_cmd_lon": 37.5,
+          "dist_from_home": 156.5,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            62
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Consolidate defense around Uplink #4 and push back enemy pressure near base"
+        },
+        {
+          "match": "seed210_a_qwen38_vs_ornith",
+          "seed": 210,
+          "leg": "A",
+          "loser": "qwen38",
+          "winner": "ornith",
+          "duration_s": 405.1,
+          "last_cmd_lon": 31.7,
+          "dist_from_home": 228.1,
+          "hp_trail": [
+            100,
+            100,
+            54,
+            40
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Reclaim wrecks to recover metal and defend against enemy air swarm with AA units."
+        }
+      ]
+    },
+    "ornith": {
+      "commander_deaths": 14,
+      "mean_dist_at_death": 274.6,
+      "deaths_outside_home": 10,
+      "aware_in_final_turn": 9,
+      "cases": [
+        {
+          "match": "seed201_a_qwen38_vs_ornith",
+          "seed": 201,
+          "leg": "A",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 398.3,
+          "last_cmd_lon": 15.3,
+          "dist_from_home": 369.0,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            100
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": ""
+        },
+        {
+          "match": "seed201_b_ornith_vs_qwen38",
+          "seed": 201,
+          "leg": "B",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 668.0,
+          "last_cmd_lon": 57.0,
+          "dist_from_home": 83.6,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            92
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Air-superiority fight over uplink #0: 4 Talons at (0,0), damaged #769/#815 pull to base for repair."
+        },
+        {
+          "match": "seed202_a_qwen38_vs_ornith",
+          "seed": 202,
+          "leg": "A",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 690.8,
+          "last_cmd_lon": 34.5,
+          "dist_from_home": 175.2,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            7
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Metal at 4 stalls production; pull all idle fabbers + commander to reclaim the big wreck clusters for fast metal, and heal the two base turrets to keep defense "
+        },
+        {
+          "match": "seed203_a_qwen38_vs_ornith",
+          "seed": 203,
+          "leg": "A",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 828.5,
+          "last_cmd_lon": 52.7,
+          "dist_from_home": 10.6,
+          "hp_trail": [
+            62,
+            62,
+            62,
+            62
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Contest uplink #4 (-21,25) with all ground+air; enemy dom at 242s. Repair damaged extractor #61, pull commander home for defense."
+        },
+        {
+          "match": "seed204_a_qwen38_vs_ornith",
+          "seed": 204,
+          "leg": "A",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 404.1,
+          "last_cmd_lon": 10.0,
+          "dist_from_home": 423.0,
+          "hp_trail": [
+            51,
+            51,
+            51,
+            37
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Push south to contest Uplink #3 while keeping home defense; finish off near-dead enemy units for score"
+        },
+        {
+          "match": "seed205_a_qwen38_vs_ornith",
+          "seed": 205,
+          "leg": "A",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 325.5,
+          "last_cmd_lon": -6.0,
+          "dist_from_home": 581.4,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            78
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Regroup all survivors to home base to repair; commander holds defensive near base."
+        },
+        {
+          "match": "seed205_b_ornith_vs_qwen38",
+          "seed": 205,
+          "leg": "B",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 433.9,
+          "last_cmd_lon": 38.5,
+          "dist_from_home": 141.4,
+          "hp_trail": [
+            100,
+            100,
+            88,
+            12
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Main force attack-move west to engage enemy; pull Commander to safety; rebase idle units"
+        },
+        {
+          "match": "seed206_a_qwen38_vs_ornith",
+          "seed": 206,
+          "leg": "A",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 276.4,
+          "last_cmd_lon": 26.6,
+          "dist_from_home": 255.8,
+          "hp_trail": [
+            100,
+            100,
+            50,
+            10
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Enemy armored spearhead (heavy tanks + assault bot_adv) engaged at lon 18. Consolidate all combat at the fight; pull 3 idle fighters to counter their AA (SAM at"
+        },
+        {
+          "match": "seed206_b_ornith_vs_qwen38",
+          "seed": 206,
+          "leg": "B",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 434.4,
+          "last_cmd_lon": 30.0,
+          "dist_from_home": 220.0,
+          "hp_trail": [
+            100,
+            100,
+            72,
+            39
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Enemy assault is bogged at lon 17-22 (multiple wrecks = our fire is landing). Concentrate all combat on the contact line, attack-move to Uplink #2, and pull the"
+        },
+        {
+          "match": "seed207_a_qwen38_vs_ornith",
+          "seed": 207,
+          "leg": "A",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 363.9,
+          "last_cmd_lon": 17.3,
+          "dist_from_home": 347.1,
+          "hp_trail": [
+            100,
+            100,
+            100,
+            43
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Dom timer 164s/300 holding 4 uplinks. Heal wounded #246(16%)/#261(68%) to home fabber; rally idle south group at enemy base; pull #272 back from -40 lon flank t"
+        },
+        {
+          "match": "seed207_b_ornith_vs_qwen38",
+          "seed": 207,
+          "leg": "B",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 296.4,
+          "last_cmd_lon": 9.3,
+          "dist_from_home": 427.1,
+          "hp_trail": [
+            71,
+            62,
+            62,
+            33
+          ],
+          "aware_in_final_turn": false,
+          "final_intent": "Finish Apex Walker Foundry (61%, ~60s left) by assigning idle fabber #105, and push combined arms west to relieve pressure on my Uplink #1"
+        },
+        {
+          "match": "seed208_a_qwen38_vs_ornith",
+          "seed": 208,
+          "leg": "A",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 545.3,
+          "last_cmd_lon": 41.4,
+          "dist_from_home": 106.3,
+          "hp_trail": [
+            26,
+            13,
+            13,
+            13
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Enemy concentrated strike on NW base broken (their troopers/BAs wiped). Commander critically low (13%)  -  pulling to safety. Reorienting idle ground + AA to de"
+        },
+        {
+          "match": "seed208_b_ornith_vs_qwen38",
+          "seed": 208,
+          "leg": "B",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 781.4,
+          "last_cmd_lon": 52.0,
+          "dist_from_home": 0.0,
+          "hp_trail": [
+            8,
+            8,
+            8,
+            7
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Emergency: enemy massed armor (multiple heavy tanks + bots) on our base at lon~42-47. Rally all 15 Lancers to base to defend, target enemy heavy tank #190; comm"
+        },
+        {
+          "match": "seed210_b_ornith_vs_qwen38",
+          "seed": 210,
+          "leg": "B",
+          "loser": "ornith",
+          "winner": "qwen38",
+          "duration_s": 539.3,
+          "last_cmd_lon": -18.0,
+          "dist_from_home": 704.6,
+          "hp_trail": [
+            88,
+            88,
+            82,
+            31
+          ],
+          "aware_in_final_turn": true,
+          "final_intent": "Commander #1 (31% HP) is under attack near enemy lines  -  recall it to base for safety. Reinforce Uplink #4 freeze with bot_bombs and continue bomber push."
+        }
+      ]
+    }
+  },
+  "per_seed": [
+    {
+      "seed": 201,
+      "biome": "tropical",
+      "outcome": "Qwen38-27B 2-0 Sweep",
+      "leg_a": "qwen38 (commander, 6:38)",
+      "leg_b": "qwen38 (commander, 11:08)",
+      "metal_a": 102.5,
+      "metal_b": 68.0,
+      "destr_a": 34965,
+      "destr_b": 9405,
+      "uplinks_a": 5.5,
+      "uplinks_b": 4
+    },
+    {
+      "seed": 202,
+      "biome": "moon",
+      "outcome": "1-1 Split",
+      "leg_a": "qwen38 (commander, 11:30)",
+      "leg_b": "ornith (commander, 8:04)",
+      "metal_a": 75.5,
+      "metal_b": 104.8,
+      "destr_a": 33622,
+      "destr_b": 34190,
+      "uplinks_a": 4,
+      "uplinks_b": 4.5
+    },
+    {
+      "seed": 203,
+      "biome": "ice_boss",
+      "outcome": "1-1 Split",
+      "leg_a": "qwen38 (commander, 13:48)",
+      "leg_b": "ornith (commander, 5:16)",
+      "metal_a": 79.2,
+      "metal_b": 121.2,
+      "destr_a": 50595,
+      "destr_b": 17320,
+      "uplinks_a": 4,
+      "uplinks_b": 3.5
+    },
+    {
+      "seed": 204,
+      "biome": "earth",
+      "outcome": "1-1 Split",
+      "leg_a": "qwen38 (commander, 6:44)",
+      "leg_b": "ornith (commander, 9:51)",
+      "metal_a": 106.2,
+      "metal_b": 121.2,
+      "destr_a": 26270,
+      "destr_b": 28332,
+      "uplinks_a": 4,
+      "uplinks_b": 3.5
+    },
+    {
+      "seed": 205,
+      "biome": "desert",
+      "outcome": "Qwen38-27B 2-0 Sweep",
+      "leg_a": "qwen38 (commander, 5:25)",
+      "leg_b": "qwen38 (commander, 7:13)",
+      "metal_a": 119.0,
+      "metal_b": 74.0,
+      "destr_a": 27362,
+      "destr_b": 5942,
+      "uplinks_a": 4.5,
+      "uplinks_b": 2
+    },
+    {
+      "seed": 206,
+      "biome": "lava",
+      "outcome": "Qwen38-27B 2-0 Sweep",
+      "leg_a": "qwen38 (commander, 4:36)",
+      "leg_b": "qwen38 (commander, 7:14)",
+      "metal_a": 113.0,
+      "metal_b": 89.8,
+      "destr_a": 28862,
+      "destr_b": 10030,
+      "uplinks_a": 3,
+      "uplinks_b": 3.5
+    },
+    {
+      "seed": 207,
+      "biome": "tropical",
+      "outcome": "Qwen38-27B 2-0 Sweep",
+      "leg_a": "qwen38 (commander, 6:03)",
+      "leg_b": "qwen38 (commander, 4:56)",
+      "metal_a": 82.2,
+      "metal_b": 153.5,
+      "destr_a": 22448,
+      "destr_b": 11160,
+      "uplinks_a": 1.5,
+      "uplinks_b": 5
+    },
+    {
+      "seed": 208,
+      "biome": "moon",
+      "outcome": "Qwen38-27B 2-0 Sweep",
+      "leg_a": "qwen38 (commander, 9:05)",
+      "leg_b": "qwen38 (commander, 13:01)",
+      "metal_a": 92.0,
+      "metal_b": 128.8,
+      "destr_a": 54992,
+      "destr_b": 18315,
+      "uplinks_a": 6.5,
+      "uplinks_b": 4
+    },
+    {
+      "seed": 209,
+      "biome": "ice_boss",
+      "outcome": "Ornith-1.5-122B 2-0 Sweep",
+      "leg_a": "ornith (commander, 7:20)",
+      "leg_b": "ornith (commander, 9:27)",
+      "metal_a": 96.5,
+      "metal_b": 137.0,
+      "destr_a": 25832,
+      "destr_b": 27565,
+      "uplinks_a": 3.5,
+      "uplinks_b": 5.5
+    },
+    {
+      "seed": 210,
+      "biome": "earth",
+      "outcome": "1-1 Split",
+      "leg_a": "ornith (commander, 6:45)",
+      "leg_b": "qwen38 (commander, 8:59)",
+      "metal_a": 89.8,
+      "metal_b": 163.2,
+      "destr_a": 22712,
+      "destr_b": 35730,
+      "uplinks_a": 2,
+      "uplinks_b": 7
+    }
+  ],
+  "curated_quotes": [
+    {
+      "match": "seed208_b_ornith_vs_qwen38",
+      "phase": "Opening (0:00)",
+      "window": 1,
+      "agent": "ornith",
+      "display": "Ornith-1.5-122B",
+      "seat": "Cyan",
+      "intent": "Build phase: turbo-expand metal with Commander+fabbers, tech to T2 factories, start T2 unit production",
+      "note": "Next: verify T2 foundations complete, add more extractors on remaining metal spots, and queue T2 combined-arms (heavy tanks, artillery, T2 bots). Stage all squads at lon=5 front line as barrier nears 02:00."
+    },
+    {
+      "match": "seed208_b_ornith_vs_qwen38",
+      "phase": "Mid-Game (5:00)",
+      "window": 31,
+      "agent": "ornith",
+      "display": "Ornith-1.5-122B",
+      "seat": "Cyan",
+      "intent": "Finish the abandoned Apex Walker Foundry (resume with commander), rally all forces to recapture Uplink #0 at center, and attack-move the idle AA/tank to engage the enemy vanguard.",
+      "note": "Next turn: push combined-arms toward Uplink #0; keep commander safe. Consider trading Uplink #2/#4 for enemy's #0/#1."
+    },
+    {
+      "match": "seed208_b_ornith_vs_qwen38",
+      "phase": "Commander Crisis (10:30, HP 47%)",
+      "window": 64,
+      "agent": "ornith",
+      "display": "Ornith-1.5-122B",
+      "seat": "Cyan",
+      "intent": "Enemy combined arms (heavy tanks + flak) pushed to lon ~-2; my AA is out-ranged by their heavy tanks (130u vs my AA 145u but they kite). Concentrate all combat west to freeze Uplin",
+      "note": "Push AA #875/#910 + tanks #927 to intercept enemy heavy tanks at (-6,0); keep commander and damaged units defensive. Once Uplink #1 frozen, swing south for #4."
+    },
+    {
+      "match": "seed208_b_ornith_vs_qwen38",
+      "phase": "Opening (0:00)",
+      "window": 1,
+      "agent": "qwen38",
+      "display": "Qwen38-27B",
+      "seat": "Amber",
+      "intent": "Expand economy and start T2 tech: build 2 more extractors, 2 energy plants, radar; queue fabber for bot_factory_adv and vehicle fabber",
+      "note": "T0: Queueing metal/energy expansion + radar on commander. Fabber #34 starts bot_factory_adv (needs 157s). Fabber #36 trains fabrication_vehicle to unlock vehicle_factory_adv. Will assist T2 with commander next turn."
+    },
+    {
+      "match": "seed208_b_ornith_vs_qwen38",
+      "phase": "Mid-Game (5:00)",
+      "window": 31,
+      "agent": "qwen38",
+      "display": "Qwen38-27B",
+      "seat": "Amber",
+      "intent": "Reinforce Uplink #2 (-28,0) against enemy push and reclaim wrecks",
+      "note": "Enemy is pushing hard on the southern flank near Uplink #2. Send idle units to defend and have fabbers reclaim nearby wrecks for metal."
+    },
+    {
+      "match": "seed202_a_qwen38_vs_ornith",
+      "phase": "Opening (0:00)",
+      "window": 1,
+      "agent": "qwen38",
+      "display": "Qwen38-27B",
+      "seat": "Cyan",
+      "intent": "Start T2 Bot Factory, expand metal/energy, and begin training a vehicle fabber to unlock T2 vehicles.",
+      "note": "Bot Fab #33 is building bot_factory_adv. Vehicle Fab #35 will build vehicle_factory_adv once the vehicle fabber is trained. Staging units at the border for 02:00 push."
+    }
+  ]
+}

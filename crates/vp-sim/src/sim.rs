@@ -1942,6 +1942,8 @@ impl World {
         let mut best: Option<usize> = None;
         let mut best_score = Fixed::ZERO;
         let l = self.layer_of(target);
+        let air_involved = d.is_air || d.is_orbital || t.is_air || t.is_orbital;
+        let mut cliff_clear: Option<bool> = None;
         for (i, w) in d.weapons.iter().enumerate() {
             if w.layers & l == 0 {
                 continue;
@@ -1953,6 +1955,15 @@ impl World {
             // artillery cannot hit things closer than its minimum range
             if d2 < w.min_range * w.min_range {
                 continue;
+            }
+            // Rules v13: direct-fire ground/naval weapons cannot shoot through mountains;
+            // artillery, missiles (`indirect`), and air/orbital units fire cleanly over peaks.
+            if !w.indirect && !air_involved {
+                let clear = *cliff_clear
+                    .get_or_insert_with(|| self.map.line_clear_of_cliffs(e.pos, target.pos));
+                if !clear {
+                    continue;
+                }
             }
             let dmg = w.damage_vs(&t.armor_type);
             if dmg <= Fixed::ZERO {
@@ -1989,6 +2000,9 @@ impl World {
             }
             let d2 = other.pos.dist2(e.pos);
             if d2 > reach * reach {
+                continue;
+            }
+            if self.best_weapon(e, other).is_none() {
                 continue;
             }
             let ot = &self.roster.units[other.def].types;

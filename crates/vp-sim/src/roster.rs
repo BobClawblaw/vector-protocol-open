@@ -85,6 +85,8 @@ pub struct Weapon {
     pub layers: u8,
     /// Ordered target priority expressions from the weapon tool spec (first match wins).
     pub target_priorities: Vec<BuildExpr>,
+    /// True for artillery, mortars, grenadiers, and missile weapons that fire over mountains.
+    pub indirect: bool,
 }
 
 /// The layers a unit can occupy and a weapon can target, as bits.
@@ -507,6 +509,10 @@ impl Roster {
                             armor_map: Vec::new(),
                         });
                     }
+                    let indirect = w.damage_class == "artillery"
+                        || (w.damage_class == "missile"
+                            && !r.id.contains("torpedo")
+                            && !r.id.contains("_sub"));
                     Weapon {
                         range: Fixed::from_f64(w.range),
                         min_range: Fixed::from_f64(w.min_range),
@@ -518,6 +524,7 @@ impl Roster {
                             .iter()
                             .map(|expr| BuildExpr::parse(expr))
                             .collect(),
+                        indirect,
                     }
                 })
                 .collect::<Vec<_>>();
@@ -535,6 +542,7 @@ impl Roster {
                     }],
                     layers: layer::SURFACE | layer::UNDERWATER,
                     target_priorities: Vec::new(),
+                    indirect: false,
                 });
             }
             let fp = Fixed::from_f64(footprint(&r));
@@ -542,10 +550,12 @@ impl Roster {
                 Some([x, y, ..]) => Fixed::from_f64(x.max(*y) / 2.0).max(fp),
                 _ => fp,
             };
+            // Rules v13: strictly only flight (air/orbital) and naval units can traverse water;
+            // all ground units route around lakes and coastlines.
             let medium = match r.navigation.as_deref() {
                 _ if r.is_air || r.is_orbital => Medium::Free,
-                Some("amphibious") => Medium::Amphibious,
                 Some("deepwater" | "underwater") => Medium::Water,
+                _ if r.is_naval => Medium::Water,
                 _ => Medium::Land,
             };
             let site = match layer::parse(r.spawn_layers.as_deref().unwrap_or("")) {

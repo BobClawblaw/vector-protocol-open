@@ -17,7 +17,7 @@ pub mod vec3;
 /// (and any scripted seat). Bump it with every change to how matches play
 /// out; `tests/rules_version.rs` pins a match's checksum to it and fails
 /// until you do.
-pub const RULES_VERSION: u32 = 12;
+pub const RULES_VERSION: u32 = 13;
 
 pub use fixed::Fixed;
 pub use roster::Roster;

@@ -9,7 +9,7 @@ use vp_sim::{MatchConfig, PlayerId, RULES_VERSION, Roster, TICKS_PER_SECOND, Wor
 const WINDOW_TICKS: u32 = 10 * TICKS_PER_SECOND;
 
 /// (rules version, checksum after ten minutes of seed 3, skill 0 vs skill 1).
-const PINNED: (u32, u64) = (12, 0x3d659aed6bfaa4b1);
+const PINNED: (u32, u64) = (13, 0x3d659aed6bfaa4b1);
 
 fn roster() -> Roster {
     let path = concat!(

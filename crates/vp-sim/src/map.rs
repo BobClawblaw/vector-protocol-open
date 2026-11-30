@@ -228,6 +228,25 @@ impl Map {
             .map(|&fi| &self.features[fi as usize])
     }
 
+    /// Whether the straight line from `a` to `b` stays clear of `Terrain::Cliff` mountains.
+    /// Exact deterministic fixed-point sampling so Seat 0 and Seat 1 mirror identically.
+    pub fn line_clear_of_cliffs(&self, a: V3, b: V3) -> bool {
+        let dist = a.dist2(b).sqrt();
+        let steps = (dist.floor() as i32) / 4 + 1;
+        if steps <= 1 {
+            return true;
+        }
+        let delta = b - a;
+        for i in 1..steps {
+            let t = Fixed::from_ratio(i, steps);
+            let p = surface(a + delta * t);
+            if self.terrain(p) == Terrain::Cliff {
+                return false;
+            }
+        }
+        true
+    }
+
     /// Whether the point `p` is somewhere a body in `medium` may be.
     pub fn walkable(&self, p: V3, medium: Medium) -> bool {
         match (self.terrain(p), medium) {
