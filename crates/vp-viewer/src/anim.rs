@@ -964,7 +964,8 @@ impl ProcAnim {
     }
 }
 
-/// Smoothly animate every articulated multi-node unit model every frame.
+/// Smoothly animate every articulated multi-node unit model every frame
+/// and emit subtle jet contrails & heavy armor dust puffs.
 #[allow(clippy::too_many_arguments)]
 pub fn procedural_animate(
     mut commands: Commands,
@@ -972,6 +973,7 @@ pub fn procedural_animate(
     tracking: Res<Tracking>,
     time: Res<Time>,
     rate: Res<crate::skin::AnimationRate>,
+    mut fx: ResMut<crate::fx::Effects>,
     mut roots: Query<(&Bones, &GlobalTransform, Option<&mut ProcAnim>), With<ModelLook>>,
     mut locals: Query<&mut Transform>,
 ) {
@@ -1228,6 +1230,12 @@ pub fn procedural_animate(
                 t.translation.z += sweep;
                 t
             });
+        }
+
+        // 12. Subtle jet contrails behind fast flying aircraft
+        if is_air && is_moving && !pb.paused && ((world.tick + e.id) % 3 == 0) {
+            let tail = root_pos - root_fwd * (def.radius.to_f64() as f32 * 1.4);
+            fx.trail_puff(tail, false, e.owner.0 as usize);
         }
     }
 }

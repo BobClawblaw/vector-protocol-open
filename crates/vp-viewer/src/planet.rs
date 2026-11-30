@@ -881,25 +881,24 @@ pub fn spawn(
         })),
         NotShadowCaster,
     ));
-    // The sun, in the spec's colour softened toward white: a crisp, vibrant
-    // key light from a heroic angle so units pop with clean shading & shadows.
+    // Rich golden-hour directional sunlight casting dramatic sculpted shadows across terrain & units.
+    let golden_dir = Vec3::new(-0.56, -0.56, -0.61).normalize();
     commands.spawn((
         DirectionalLight {
-            illuminance: 14_500.0,
+            illuminance: 16_800.0,
             color: sun_col,
             shadow_maps_enabled: true,
             ..default()
         },
         Sun,
         shadow_reach(400.0),
-        Transform::default().looking_to(-sun_from, Vec3::Y),
+        Transform::default().looking_to(golden_dir, Vec3::Y),
     ));
-    // Cool sky fill opposite the sun: lifts cast shadows into rich blue-slate
-    // instead of pitch black while preserving crisp terminator contrast.
+    // Cool twilight-azure sky fill opposite the sun: lifts cast shadows into lush slate-blue.
     let [kr, kg, kb] = style.sky;
     commands.spawn((
         DirectionalLight {
-            illuminance: 4_200.0,
+            illuminance: 4_800.0,
             color: Color::srgb(
                 (kr * 0.75 + 0.2).clamp(0.0, 1.0),
                 (kg * 0.8 + 0.25).clamp(0.0, 1.0),

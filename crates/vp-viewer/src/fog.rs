@@ -1,9 +1,11 @@
-//! Fog of war: show the match as one seat sees it. V cycles everything ->
-//! cyan's view -> amber's view (`--fog 0|1` starts in one). In a seat's view,
-//! enemies outside its sight are hidden, by the same rule that decides what
-//! its observation lists (`vp_protocol::visible_enemies`), and their shots and
-//! health bars with them; ground outside the sight of everything it owns is
-//! darkened by a flat height-conforming veil over the battlefield.
+//! Atmospheric 3-state Fog of War:
+//! - Default (`FogMode::Combined`): combines discovery & active vision from BOTH
+//!   teams! Unexplored territory stays veiled under a deep indigo tactical shroud
+//!   until either Cyan or Amber explores it; explored terrain outside live sight
+//!   rests in a soft atmospheric twilight veil; areas inside active sight of any
+//!   unit, structure, radar, or owned Uplink glow in full golden sunlight!
+//! - `V` cycles: Combined (both teams) -> Cyan's view -> Amber's view -> Off.
+//! - `--fog 0|1` starts directly in Cyan's or Amber's strict single-seat fog.
 
 use crate::planet::{HALF_X, HALF_Z, SKIRT};
 use crate::{Playback, Tracking, place};
@@ -14,32 +16,55 @@ use bevy::prelude::*;
 use std::collections::HashSet;
 use vp_sim::PlayerId;
 
-const CELLS_X: usize = 96;
-const CELLS_Z: usize = 64;
-const DARK: f32 = 0.78;
+const CELLS_X: usize = 144;
+const CELLS_Z: usize = 96;
+/// Alpha of completely undiscovered territory.
+const UNEXPLORED_ALPHA: f32 = 0.78;
+/// Alpha of previously explored territory currently outside live vision.
+const EXPLORED_ALPHA: f32 = 0.30;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum FogMode {
+    /// Combined discovery + live sight of both teams (spectator default).
+    #[default]
+    Combined,
+    /// Strict single-seat fog of war (hides unseen enemy units).
+    Seat(usize),
+    /// Full battlefield illumination (no fog).
+    Off,
+}
 
 #[derive(Resource, Default)]
 pub struct Fog {
-    /// Whose view is shown; `None` shows everything.
-    pub seat: Option<usize>,
-    /// Enemy entities that seat cannot see this tick.
+    pub mode: FogMode,
+    /// Enemy entities hidden in single-seat view.
     pub hidden: HashSet<u32>,
-    /// The tick and seat `hidden` was worked out for.
-    seen_at: Option<(u32, Option<usize>)>,
-    /// The tick and seat the ground was last shaded for.
-    shaded_at: Option<(u32, Option<usize>)>,
+    /// Persistent per-vertex exploration memory for Combined / Seat modes.
+    discovered: Vec<bool>,
+    /// Last tick we updated discovery so backward scrubbing resets cleanly.
+    last_tick: u32,
+    seen_at: Option<(u32, FogMode)>,
+    shaded_at: Option<(u32, FogMode)>,
 }
 
 impl Fog {
     pub fn new(seat: Option<usize>) -> Fog {
-        Fog { seat, ..default() }
+        let mode = match seat {
+            Some(s) => FogMode::Seat(s),
+            None => FogMode::Combined,
+        };
+        Fog {
+            mode,
+            ..default()
+        }
     }
 
     pub fn label(&self) -> &'static str {
-        match self.seat {
-            None => "",
-            Some(0) => "   [fog: cyan's view]",
-            Some(_) => "   [fog: amber's view]",
+        match self.mode {
+            FogMode::Combined => "",
+            FogMode::Seat(0) => "   [fog: cyan's view]",
+            FogMode::Seat(_) => "   [fog: amber's view]",
+            FogMode::Off => "   [fog: off]",
         }
     }
 }
@@ -73,7 +98,7 @@ pub fn spawn(
             let x = (i as f32 / CELLS_X as f32 * 2.0 - 1.0) * hx;
             let p = Vec3::new(x, 0.0, z);
             pts.push(Vec2::new(x, z));
-            pos.push([x, crate::terrain::relief(p) + 2.2, z]);
+            pos.push([x, crate::terrain::relief(p) + 2.4, z]);
             norm.push([0.0, 1.0, 0.0]);
         }
     }
@@ -91,32 +116,35 @@ pub fn spawn(
     );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, norm);
-    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.0f32; 4]; pts.len()]);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.015, 0.03, 0.075, UNEXPLORED_ALPHA]; pts.len()]);
     mesh.insert_indices(Indices::U32(indices));
     commands.spawn((
         FogShell,
         Mesh3d(meshes.add(mesh)),
         MeshMaterial3d(material),
         Transform::IDENTITY,
-        Visibility::Hidden,
+        Visibility::Inherited,
         NotShadowCaster,
         NotShadowReceiver,
     ));
     commands.insert_resource(ShellPoints(pts));
 }
 
-/// V cycles the view.
+/// V cycles the fog view: Combined -> Cyan -> Amber -> Off.
 pub fn keys(keys: Res<ButtonInput<KeyCode>>, mut fog: ResMut<Fog>) {
     if keys.just_pressed(KeyCode::KeyV) {
-        fog.seat = match fog.seat {
-            None => Some(0),
-            Some(0) => Some(1),
-            _ => None,
+        fog.mode = match fog.mode {
+            FogMode::Combined => FogMode::Seat(0),
+            FogMode::Seat(0) => FogMode::Seat(1),
+            FogMode::Seat(_) => FogMode::Off,
+            FogMode::Off => FogMode::Combined,
         };
+        fog.discovered.clear();
+        fog.shaded_at = None;
     }
 }
 
-/// Work out what the viewing seat sees, hide the rest, and shade the ground.
+/// Work out what the active fog mode reveals, hide unseen units (single-seat), and shade the ground.
 #[allow(clippy::too_many_arguments)]
 pub fn apply(
     pb: Res<Playback>,
@@ -128,13 +156,19 @@ pub fn apply(
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let world = &pb.replayer.world;
-    let key = (world.tick, fog.seat);
+    if world.tick < fog.last_tick {
+        // Scrubbed backwards in replay: reset exploration memory cleanly.
+        fog.discovered.clear();
+    }
+    fog.last_tick = world.tick;
+
+    let key = (world.tick, fog.mode);
     if fog.seen_at == Some(key) {
         return;
     }
     fog.seen_at = Some(key);
     fog.hidden.clear();
-    if let Some(seat) = fog.seat {
+    if let FogMode::Seat(seat) = fog.mode {
         let me = PlayerId(seat as u8);
         let seen: HashSet<u32> = vp_protocol::visible_enemies(world, me)
             .into_iter()
@@ -161,37 +195,50 @@ pub fn apply(
 
     let stale = fog
         .shaded_at
-        .is_none_or(|(tick, seat)| seat != fog.seat || world.tick.abs_diff(tick) >= 10);
+        .is_none_or(|(tick, mode)| mode != fog.mode || world.tick.abs_diff(tick) >= 6);
     if !stale {
         return;
     }
     fog.shaded_at = Some(key);
-    let Some(seat) = fog.seat else {
+    if fog.mode == FogMode::Off {
         for (_, mut v) in &mut shells {
             *v = Visibility::Hidden;
         }
         return;
+    }
+
+    let Some(points) = points else {
+        return;
     };
+    if fog.discovered.len() != points.0.len() {
+        fog.discovered = vec![false; points.0.len()];
+    }
+
     let frac = pb.acc.clamp(0.0, 1.0);
+    let seat_filter = match fog.mode {
+        FogMode::Seat(s) => Some(s),
+        _ => None,
+    };
     let mut eyes: Vec<(Vec2, f32)> = world
         .entities
         .iter()
-        .filter(|e| e.owner.0 as usize == seat)
+        .filter(|e| seat_filter.is_none_or(|s| e.owner.0 as usize == s))
         .filter_map(|e| {
             let p = place(tracking.0.get(&e.id)?, frac);
-            let sight = world.roster.units[e.def].sight.to_f64() as f32;
+            let def = &world.roster.units[e.def];
+            let sight = (def.sight.to_f64() as f32).max(def.radar_range.to_f64() as f32 * 0.55);
             Some((Vec2::new(p.x, p.z), sight))
         })
         .collect();
     for u in &world.uplinks {
-        if u.owner.is_some_and(|o| o.0 as usize == seat) {
+        if let Some(o) = u.owner
+            && seat_filter.is_none_or(|s| o.0 as usize == s)
+        {
             let p = crate::to_bevy(u.pos);
             eyes.push((Vec2::new(p.x, p.z), vp_sim::UPLINK_SIGHT as f32));
         }
     }
-    let Some(points) = points else {
-        return;
-    };
+
     for (handle, mut v) in &mut shells {
         *v = Visibility::Inherited;
         let Some(mut mesh) = meshes.get_mut(handle) else {
@@ -200,7 +247,8 @@ pub fn apply(
         let colors: Vec<[f32; 4]> = points
             .0
             .iter()
-            .map(|&pt| {
+            .enumerate()
+            .map(|(idx, &pt)| {
                 let mut edge = f32::INFINITY;
                 for &(c, r) in &eyes {
                     let f = (pt.distance(c) - r) / r.max(1.0);
@@ -208,9 +256,20 @@ pub fn apply(
                         edge = f;
                     }
                 }
-                let k = ((edge + 0.14) / 0.24).clamp(0.0, 1.0);
-                let a = DARK * k * k * (3.0 - 2.0 * k);
-                [0.0, 0.0, 0.02, a]
+                if edge < 0.08 {
+                    fog.discovered[idx] = true;
+                }
+                // Smooth cubic feathering at vision border
+                let k = ((edge + 0.16) / 0.28).clamp(0.0, 1.0);
+                let smooth = k * k * (3.0 - 2.0 * k);
+                let max_alpha = if fog.discovered[idx] {
+                    EXPLORED_ALPHA
+                } else {
+                    UNEXPLORED_ALPHA
+                };
+                let a = max_alpha * smooth;
+                // Atmospheric deep twilight indigo mist
+                [0.018, 0.032, 0.072, a]
             })
             .collect();
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);

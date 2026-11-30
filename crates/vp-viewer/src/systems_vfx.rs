@@ -33,7 +33,52 @@ struct WreckMeshes {
     spawned: HashMap<u32, Entity>,
 }
 
-/// Sync real 3D charred metallic debris chunks to `world.wrecks` (replaces wireframe gizmos).
+/// Build a custom sculpted jagged twisted-steel scrap heap mesh (replaces rectangular bricks).
+fn build_wreck_mesh() -> Mesh {
+    use bevy::asset::RenderAssetUsages;
+    use bevy::mesh::{Indices, PrimitiveTopology};
+    // Irregular low-slung crushed armor shard polygon (6-sided jagged mound + angled fin)
+    let pts: &[[f32; 3]] = &[
+        [-0.85, 0.0, 0.40],  // 0
+        [0.10, 0.0, 0.85],   // 1
+        [0.90, 0.0, 0.25],   // 2
+        [0.65, 0.0, -0.75],  // 3
+        [-0.35, 0.0, -0.80], // 4
+        [-0.80, 0.0, -0.20], // 5
+        [-0.15, 0.42, 0.12], // 6 central jagged peak
+        [0.42, 0.28, -0.18], // 7 secondary crumpled ridge
+    ];
+    let tris: &[[usize; 3]] = &[
+        [0, 1, 6],
+        [1, 2, 7],
+        [1, 7, 6],
+        [2, 3, 7],
+        [3, 4, 7],
+        [4, 6, 7],
+        [4, 5, 6],
+        [5, 0, 6],
+    ];
+    let mut pos = Vec::new();
+    let mut norm = Vec::new();
+    let mut idx = Vec::new();
+    for (ti, &[a, b, c]) in tris.iter().enumerate() {
+        let va = Vec3::from(pts[a]);
+        let vb = Vec3::from(pts[b]);
+        let vc = Vec3::from(pts[c]);
+        let n = (vb - va).cross(vc - va).normalize_or_zero();
+        let base = (ti * 3) as u32;
+        pos.extend_from_slice(&[pts[a], pts[b], pts[c]]);
+        norm.extend_from_slice(&[n.to_array(); 3]);
+        idx.extend_from_slice(&[base, base + 1, base + 2]);
+    }
+    let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::RENDER_WORLD);
+    m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
+    m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, norm);
+    m.insert_indices(Indices::U32(idx));
+    m
+}
+
+/// Sync sculpted 3D charred twisted-metal wreckage mounds to `world.wrecks`.
 fn sync_wreck_meshes(
     mut commands: Commands,
     pb: Res<Playback>,
@@ -56,15 +101,15 @@ fn sync_wreck_meshes(
     if world.wrecks.is_empty() {
         return;
     }
-    let mesh = wm.mesh.get_or_insert_with(|| meshes.add(Cuboid::new(1.5, 0.55, 1.1))).clone();
+    let mesh = wm.mesh.get_or_insert_with(|| meshes.add(build_wreck_mesh())).clone();
     let mat = wm
         .mat
         .get_or_insert_with(|| {
             materials.add(StandardMaterial {
-                base_color: Color::srgb(0.16, 0.15, 0.14),
-                emissive: LinearRgba::rgb(0.22, 0.06, 0.01),
-                metallic: 0.72,
-                perceptual_roughness: 0.65,
+                base_color: Color::srgb(0.11, 0.12, 0.14),
+                emissive: LinearRgba::rgb(0.08, 0.025, 0.004),
+                metallic: 0.78,
+                perceptual_roughness: 0.52,
                 ..default()
             })
         })
@@ -72,18 +117,17 @@ fn sync_wreck_meshes(
 
     for w in &world.wrecks {
         let frac = (w.metal.to_f64() / w.max_metal.to_f64().max(1.0)).clamp(0.25, 1.0) as f32;
-        let r = (w.radius.to_f64() as f32 * 0.55 * frac).clamp(1.2, 6.5);
+        let r = (w.radius.to_f64() as f32 * 0.42 * frac).clamp(1.0, 4.8);
         let base_p = entity_bevy_pos(w.body, w.pos, sys);
         let p = if sys {
-            Vec3::new(base_p.x, base_p.y + r * 0.25, base_p.z)
+            Vec3::new(base_p.x, base_p.y + 0.1, base_p.z)
         } else {
-            on_surface(base_p, r * 0.22)
+            on_surface(base_p, 0.05)
         };
         let yaw = ((w.id.wrapping_mul(2654435761) >> 16) as f32 / 65535.0) * std::f32::consts::TAU;
-        let tilt = (((w.id.wrapping_mul(1597334677) >> 16) as f32 / 65535.0) - 0.5) * 0.45;
         let tf = Transform::from_translation(p)
-            .with_rotation(Quat::from_euler(EulerRot::YXZ, yaw, tilt, tilt * 0.6))
-            .with_scale(Vec3::new(r, r * 0.85, r * 0.9));
+            .with_rotation(Quat::from_rotation_y(yaw))
+            .with_scale(Vec3::new(r, r * 0.75, r));
         if let Some(&ent) = wm.spawned.get(&w.id) {
             if let Ok(mut cur) = tf_q.get_mut(ent) {
                 *cur = tf;

@@ -113,23 +113,32 @@ fn synth_chime(dur: f32, freqs: &[f32], gain: f32) -> Vec<f32> {
     buf
 }
 
-fn synth_loop(dur: f32, base_f: f32, noise_alpha: f32, noise_mix: f32, gain: f32, seed: u64) -> Vec<f32> {
+/// Ultra-subtle airy high-passed texture loop (ZERO low-frequency sine drone hum!).
+fn synth_airy_loop(dur: f32, hp_alpha: f32, shimmer_f: f32, shimmer_mix: f32, gain: f32, seed: u64) -> Vec<f32> {
     let n = (dur * SR as f32) as usize;
     let mut buf = vec![0.0f32; n * 2];
     let mut rng = Rng(seed);
     let mut lp_l = 0.0f32;
     let mut lp_r = 0.0f32;
-    let cycles = (base_f * dur).round().max(1.0);
+    let mut bp_l = 0.0f32;
+    let mut bp_r = 0.0f32;
+    let cycles = (shimmer_f * dur).round().max(1.0);
     for i in 0..n {
         let u = i as f32 / n as f32;
-        let osc = (TAU * cycles * u).sin() * 0.6 + (TAU * cycles * 2.0 * u).sin() * 0.25;
-        let mod_amp = 0.85 + 0.15 * (TAU * 3.0 * u).sin();
-        lp_l += (rng.next_f32() - lp_l) * noise_alpha;
-        lp_r += (rng.next_f32() - lp_r) * noise_alpha;
-        buf[i * 2] = (osc * (1.0 - noise_mix) + lp_l * noise_mix) * mod_amp * gain;
-        buf[i * 2 + 1] = (osc * (1.0 - noise_mix) + lp_r * noise_mix) * mod_amp * gain;
+        let nl = rng.next_f32();
+        let nr = rng.next_f32();
+        // High-pass out all bass/hum below ~350 Hz, then smooth top hiss
+        lp_l += (nl - lp_l) * hp_alpha;
+        lp_r += (nr - lp_r) * hp_alpha;
+        let hp_l = nl - lp_l;
+        let hp_r = nr - lp_r;
+        bp_l += (hp_l - bp_l) * 0.16;
+        bp_r += (hp_r - bp_r) * 0.16;
+        let shimmer = (TAU * cycles * u).sin() * 0.5 * shimmer_mix;
+        let mod_amp = 0.80 + 0.20 * (TAU * 2.0 * u).sin();
+        buf[i * 2] = (bp_l * (1.0 - shimmer_mix) + shimmer) * mod_amp * gain;
+        buf[i * 2 + 1] = (bp_r * (1.0 - shimmer_mix) + shimmer) * mod_amp * gain;
     }
-    // Crossfade last 1024 frames smoothly into start for seamless looping
     let xf = 1024.min(n / 4);
     for i in 0..xf {
         let w = i as f32 / xf as f32;
@@ -178,10 +187,10 @@ pub fn generate_all(out_dir: &Path) -> Result<usize, String> {
         ("built_metal", synth_chime(0.32, &[392.0, 587.33, 783.99], 0.36)),
         ("built_energy", synth_chime(0.30, &[440.0, 659.25, 880.0], 0.34)),
         ("built_air", synth_chime(0.28, &[587.33, 880.0, 1174.66], 0.34)),
-        ("build_beam", synth_loop(1.2, 220.0, 0.06, 0.28, 0.24, 32)),
-        ("factory_build", synth_loop(1.4, 140.0, 0.08, 0.35, 0.24, 33)),
-        ("move_tank", synth_loop(1.5, 68.0, 0.07, 0.55, 0.22, 34)),
-        ("move_air", synth_loop(1.3, 185.0, 0.14, 0.65, 0.20, 35)),
+        ("build_beam", synth_airy_loop(1.2, 0.08, 1240.0, 0.08, 0.08, 32)),
+        ("factory_build", synth_airy_loop(1.4, 0.06, 880.0, 0.04, 0.06, 33)),
+        ("move_tank", synth_airy_loop(1.5, 0.05, 520.0, 0.0, 0.05, 34)),
+        ("move_air", synth_airy_loop(1.3, 0.12, 960.0, 0.02, 0.06, 35)),
     ];
     let count = clips.len();
     for (name, data) in clips {

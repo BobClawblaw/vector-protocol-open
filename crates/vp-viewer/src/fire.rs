@@ -116,8 +116,8 @@ impl FireKit {
         };
         FireKit {
             sphere: meshes.add(Sphere::new(1.0).mesh().ico(2).unwrap()),
-            bolt: meshes.add(Capsule3d::new(0.18, 2.6)),
-            glow: [0, 1].map(|p| glowing(mats, crate::team_linear(p, 14.0))),
+            bolt: meshes.add(Capsule3d::new(0.24, 3.6)),
+            glow: [0, 1].map(|p| glowing(mats, crate::team_linear(p, 18.0))),
             flash: [0, 1].map(|p| {
                 let c = crate::team_linear(p, 6.0);
                 glowing(

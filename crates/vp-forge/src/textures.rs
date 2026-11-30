@@ -238,53 +238,340 @@ fn gen_effects(out_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Crisp geometric strategic unit icons for orbit-altitude crossfade.
+fn sd_box(px: f32, py: f32, bx: f32, by: f32) -> f32 {
+    let dx = px.abs() - bx;
+    let dy = py.abs() - by;
+    (dx.max(0.0).hypot(dy.max(0.0))) + dx.max(dy).min(0.0)
+}
+
+fn sd_seg(px: f32, py: f32, ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
+    let pax = px - ax;
+    let pay = py - ay;
+    let bax = bx - ax;
+    let bay = by - ay;
+    let h = ((pax * bax + pay * bay) / (bax * bax + bay * bay).max(1e-6)).clamp(0.0, 1.0);
+    (pax - bax * h).hypot(pay - bay * h)
+}
+
+fn sd_hex(px: f32, py: f32, r: f32) -> f32 {
+    let ax = px.abs();
+    let ay = py.abs();
+    (ax * 0.8660254 + ay * 0.5).max(ay) - r
+}
+
+fn sd_tri_up(px: f32, py: f32, r: f32) -> f32 {
+    // Upward pointing triangle (y negative is up in PNG coords)
+    let x = px.abs();
+    let y = -py;
+    let d1 = y - r * 0.72;
+    let d2 = x * 0.866 + (-y - r * 0.35) * 0.5 - r * 0.52;
+    d1.max(d2).max(-y - r * 0.65)
+}
+
+/// Evaluate an anti-aliased signed distance field (negative inside) for 34 unique
+/// tactical unit silhouettes so zoomed-out strategic view has zero generic boxes!
+fn sd_strategic_icon(kind: &str, x: f32, y: f32) -> f32 {
+    let r = x.hypot(y);
+    let ax = x.abs();
+    match kind {
+        "commander" => {
+            // Iconic 4-point winged command star + crown chevron
+            let star = (ax + y.abs() - 0.68).max((ax * 0.5 + y.abs() * 0.5) - 0.50);
+            let wing = sd_seg(ax, y, 0.16, 0.05, 0.78, -0.28) - 0.13;
+            let spire = sd_seg(x, y, 0.0, -0.78, 0.0, 0.68) - 0.15;
+            let core = r - 0.34;
+            star.min(wing).min(spire).min(core)
+        }
+        "factory_bot" | "factory_veh" | "factory_air" | "factory_sea" | "factory_adv" => {
+            // Sleek chamfered hex-foundry frame + unique inner emblem
+            let frame = sd_hex(x, y, 0.74).max(-sd_hex(x, y, 0.52));
+            let base = sd_box(x, y - 0.54, 0.56, 0.12);
+            let inner = match kind {
+                "factory_bot" => {
+                    let hd = (x.hypot(y + 0.20) - 0.14).min(sd_box(x, y - 0.04, 0.22, 0.14));
+                    let lg = sd_seg(ax, y, 0.12, 0.10, 0.16, 0.36) - 0.06;
+                    hd.min(lg)
+                }
+                "factory_veh" => {
+                    let hull = sd_box(x, y - 0.06, 0.30, 0.20);
+                    let bar = sd_seg(x, y, 0.0, -0.04, 0.0, -0.44) - 0.065;
+                    hull.min(bar)
+                }
+                "factory_air" => {
+                    let w = sd_seg(ax, y, 0.0, -0.28, 0.38, 0.22) - 0.09;
+                    let f = sd_seg(x, y, 0.0, -0.38, 0.0, 0.30) - 0.07;
+                    w.min(f)
+                }
+                "factory_sea" => {
+                    let prow = sd_seg(ax, y, 0.0, -0.36, 0.24, 0.28) - 0.08;
+                    let keel = sd_box(x, y - 0.12, 0.20, 0.16);
+                    prow.min(keel)
+                }
+                _ => {
+                    // T2 Advanced Factory: bold inner crown + twin chevrons
+                    let c1 = sd_seg(ax, y, 0.0, -0.32, 0.36, -0.04) - 0.08;
+                    let c2 = sd_seg(ax, y, 0.0, 0.02, 0.36, 0.30) - 0.08;
+                    c1.min(c2)
+                }
+            };
+            frame.min(base).min(inner)
+        }
+        "fabber" | "fabber_adv" => {
+            // Crossed engineering pincer wrench + central core ring
+            let ring = (r - 0.44).abs() - 0.11;
+            let stem = sd_seg(x, y, -0.58, 0.58, 0.22, -0.22) - 0.11;
+            let jaw = sd_seg(ax, y, 0.18, -0.18, 0.56, -0.56) - 0.09;
+            let d = ring.min(stem).min(jaw);
+            if kind == "fabber_adv" {
+                d.min((r - 0.72).abs() - 0.06)
+            } else {
+                d
+            }
+        }
+        "metal_extractor" | "metal_extractor_adv" => {
+            // Hexagonal ore crystal + inner hollow drill core
+            let hex = sd_hex(x, y, 0.70).max(-(r - 0.26));
+            let dot = r - 0.13;
+            let d = hex.min(dot);
+            if kind == "metal_extractor_adv" {
+                d.min((sd_hex(x, y, 0.84)).abs() - 0.05)
+            } else {
+                d
+            }
+        }
+        "energy_plant" | "energy_plant_adv" => {
+            // Crisp jagged high-voltage lightning bolt
+            let s1 = sd_seg(x, y, 0.16, -0.74, -0.26, -0.02) - 0.12;
+            let s2 = sd_seg(x, y, -0.26, -0.02, 0.24, 0.04) - 0.11;
+            let s3 = sd_seg(x, y, 0.24, 0.04, -0.18, 0.74) - 0.12;
+            let bolt = s1.min(s2).min(s3);
+            if kind == "energy_plant_adv" {
+                bolt.min((r - 0.74).abs() - 0.065)
+            } else {
+                bolt
+            }
+        }
+        "radar" => {
+            // Curved parabolic dish + twin sweeping signal wave arcs
+            let stem = sd_seg(x, y, -0.45, 0.58, -0.12, 0.18) - 0.09;
+            let dish = sd_seg(x, y, -0.48, -0.18, 0.12, 0.42) - 0.10;
+            let a1 = if x > -0.15 && y < 0.20 { (r - 0.44).abs() - 0.065 } else { 1.0 };
+            let a2 = if x > -0.10 && y < 0.15 { (r - 0.72).abs() - 0.065 } else { 1.0 };
+            stem.min(dish).min(a1).min(a2)
+        }
+        "turret_laser" | "turret_heavy" => {
+            // Armored octagonal bunker + twin forward gun barrels
+            let base = sd_hex(x, y - 0.18, 0.44);
+            let b1 = sd_seg(x, y, -0.18, 0.05, -0.18, -0.74) - 0.09;
+            let b2 = sd_seg(x, y, 0.18, 0.05, 0.18, -0.74) - 0.09;
+            let d = base.min(b1).min(b2);
+            if kind == "turret_heavy" {
+                d.min(sd_seg(x, y, 0.0, 0.0, 0.0, -0.80) - 0.10)
+            } else {
+                d
+            }
+        }
+        "air_defense" => {
+            // Upward twin AA chevrons + crosshairs
+            let c1 = sd_seg(ax, y, 0.0, -0.68, 0.58, -0.05) - 0.11;
+            let c2 = sd_seg(ax, y, 0.0, -0.16, 0.58, 0.48) - 0.11;
+            let shaft = sd_seg(x, y, 0.0, -0.65, 0.0, 0.65) - 0.08;
+            c1.min(c2).min(shaft)
+        }
+        "artillery" => {
+            // Angled heavy siege cannon + parabolic blast arc
+            let base = sd_box(x + 0.18, y - 0.44, 0.42, 0.16);
+            let gun = sd_seg(x, y, -0.35, 0.35, 0.42, -0.45) - 0.13;
+            let arc = if x > -0.1 && y < 0.0 { ((x - 0.45).hypot(y + 0.45) - 0.24).abs() - 0.06 } else { 1.0 };
+            base.min(gun).min(arc)
+        }
+        "bot_assault" => {
+            // Crisp bipedal assault mech silhouette (head + broad V-torso + twin legs)
+            let head = x.hypot(y + 0.52) - 0.18;
+            let torso = sd_box(x, y + 0.06, 0.36, 0.24);
+            let sh = sd_seg(ax, y, 0.28, -0.14, 0.56, 0.12) - 0.10;
+            let legs = sd_seg(ax, y, 0.18, 0.24, 0.30, 0.72) - 0.11;
+            head.min(torso).min(sh).min(legs)
+        }
+        "bot_heavy" => {
+            // Heavy armored T2 juggernaut mech with massive shoulder pods
+            let head = x.hypot(y + 0.50) - 0.19;
+            let torso = sd_box(x, y + 0.04, 0.46, 0.28);
+            let pods = sd_box(ax - 0.52, y + 0.16, 0.18, 0.26);
+            let legs = sd_seg(ax, y, 0.22, 0.26, 0.34, 0.74) - 0.14;
+            head.min(torso).min(pods).min(legs)
+        }
+        "bot_sniper" => {
+            // Sniper targeting reticle + long rail rifle
+            let ring = (r - 0.54).abs() - 0.08;
+            let hbar = sd_seg(x, y, -0.78, 0.0, 0.78, 0.0) - 0.065;
+            let vbar = sd_seg(x, y, 0.0, -0.78, 0.0, 0.78) - 0.065;
+            let dot = r - 0.16;
+            ring.min(hbar).min(vbar).min(dot)
+        }
+        "bot_bomb" => {
+            // Spiky 8-point volatile plasma detonation burst
+            let a = y.atan2(x);
+            let rad = 0.46 + 0.28 * (a * 6.0).cos().abs();
+            r - rad
+        }
+        "tank_light" => {
+            // Crisp top-down tank silhouette: twin tread pods + chamfered hull + turret + long barrel
+            let treads = sd_box(ax - 0.42, y - 0.10, 0.16, 0.54);
+            let hull = sd_box(x, y - 0.12, 0.34, 0.44);
+            let turret = x.hypot(y - 0.08) - 0.24;
+            let barrel = sd_seg(x, y, 0.0, 0.0, 0.0, -0.78) - 0.09;
+            treads.min(hull).min(turret).min(barrel)
+        }
+        "tank_heavy" => {
+            // Wide armored heavy battle tank with twin heavy barrels
+            let treads = sd_box(ax - 0.52, y - 0.12, 0.18, 0.60);
+            let hull = sd_box(x, y - 0.12, 0.42, 0.50);
+            let turret = sd_hex(x, y - 0.08, 0.32);
+            let b1 = sd_seg(x, y, -0.14, 0.0, -0.14, -0.80) - 0.085;
+            let b2 = sd_seg(x, y, 0.14, 0.0, 0.14, -0.80) - 0.085;
+            treads.min(hull).min(turret).min(b1).min(b2)
+        }
+        "tank_arty" => {
+            // Tracked mobile siege artillery carriage + heavy elevated barrel
+            let treads = sd_box(ax - 0.46, y - 0.20, 0.16, 0.50);
+            let hull = sd_box(x, y - 0.24, 0.38, 0.38);
+            let gun = sd_seg(x, y, 0.0, 0.22, 0.0, -0.80) - 0.14;
+            treads.min(hull).min(gun)
+        }
+        "air_fighter" => {
+            // Razor-sharp swept-wing jet interceptor silhouette!
+            let fuse = sd_seg(x, y, 0.0, -0.78, 0.0, 0.66) - 0.11;
+            let wings = sd_seg(ax, y, 0.04, -0.18, 0.76, 0.26) - 0.13;
+            let tail = sd_seg(ax, y, 0.04, 0.42, 0.36, 0.68) - 0.08;
+            fuse.min(wings).min(tail)
+        }
+        "air_bomber" => {
+            // Wide stealth flying-wing delta bomber silhouette!
+            let w = sd_seg(ax, y, 0.0, -0.52, 0.80, 0.24) - 0.18;
+            let body = sd_tri_up(x, y + 0.04, 0.68).max(y - 0.28);
+            w.min(body)
+        }
+        "air_gunship" => {
+            // Aggressive twin-rotor attack VTOL gunship silhouette!
+            let fuse = sd_seg(x, y, 0.0, -0.66, 0.0, 0.68) - 0.12;
+            let stub = sd_seg(ax, y, 0.0, -0.10, 0.52, -0.10) - 0.08;
+            let rot = ((ax - 0.52).hypot(y + 0.10) - 0.24).abs() - 0.065;
+            let tail = sd_seg(ax, y, 0.0, 0.56, 0.28, 0.56) - 0.07;
+            fuse.min(stub).min(rot).min(tail)
+        }
+        "air_scout" => {
+            // Slender needle recon drone with forward-swept sensors
+            let fuse = sd_seg(x, y, 0.0, -0.78, 0.0, 0.72) - 0.075;
+            let wing = sd_seg(ax, y, 0.0, 0.08, 0.64, -0.24) - 0.08;
+            fuse.min(wing)
+        }
+        "air_transport" => {
+            // Heavy quad-rotor VTOL dropship silhouette
+            let hull = sd_box(x, y, 0.24, 0.58);
+            let r1 = ((ax - 0.48).hypot(y + 0.34) - 0.18).abs() - 0.06;
+            let r2 = ((ax - 0.48).hypot(y - 0.34) - 0.18).abs() - 0.06;
+            hull.min(r1).min(r2)
+        }
+        "naval_ship" => {
+            // Sleek pointed warship hull + bridge + fore turret
+            let prow = sd_seg(ax, y, 0.0, -0.78, 0.30, 0.0) - 0.10;
+            let body = sd_box(x, y - 0.26, 0.28, 0.42);
+            let bridge = sd_box(x, y - 0.10, 0.16, 0.18);
+            prow.min(body).min(bridge)
+        }
+        "naval_sub" => {
+            // Streamlined teardrop submarine + dive planes
+            let hull = sd_seg(x, y, 0.0, -0.68, 0.0, 0.68) - 0.18;
+            let fin = sd_seg(ax, y, 0.0, -0.18, 0.44, -0.18) - 0.075;
+            hull.min(fin)
+        }
+        "orbital" => {
+            // Ringed orbital starship + twin solar wings
+            let ring = (r - 0.56).abs() - 0.08;
+            let core = r - 0.24;
+            let wings = sd_box(ax - 0.66, y, 0.16, 0.24);
+            ring.min(core).min(wings)
+        }
+        "teleporter" => {
+            // Glowing twin portal arcs + warp core dot
+            let outer = (r - 0.64).abs() - 0.08;
+            let gap = if ax < 0.22 { 1.0 } else { outer };
+            let inner = (r - 0.36).abs() - 0.07;
+            gap.min(inner).min(r - 0.14)
+        }
+        _ => {
+            // Superweapon: 3-blade tactical radiation hazard emblem
+            let a = y.atan2(x);
+            let sector = ((a * 3.0).cos() > 0.25) && r > 0.26 && r < 0.74;
+            let blades = if sector { -0.08 } else { (r - 0.74).abs().min((r - 0.26).abs()) };
+            blades.min(r - 0.16)
+        }
+    }
+}
+
+/// Generate 34 crisp 128x128 anti-aliased SDF strategic unit emblems with dark outline halos.
 fn gen_strategic_icons(out_dir: &Path) -> Result<(), String> {
     let dir = out_dir.join("ui/strategic_icons");
-    let sz = 64u32;
+    let sz = 128u32;
     let shapes = [
         "commander",
-        "factory",
+        "factory_bot",
+        "factory_veh",
+        "factory_air",
+        "factory_sea",
+        "factory_adv",
         "fabber",
+        "fabber_adv",
         "metal_extractor",
+        "metal_extractor_adv",
         "energy_plant",
+        "energy_plant_adv",
         "radar",
-        "defense",
+        "turret_laser",
+        "turret_heavy",
         "air_defense",
-        "bot",
-        "tank",
-        "air",
-        "naval",
+        "artillery",
+        "bot_assault",
+        "bot_heavy",
+        "bot_sniper",
+        "bot_bomb",
+        "tank_light",
+        "tank_heavy",
+        "tank_arty",
+        "air_fighter",
+        "air_bomber",
+        "air_gunship",
+        "air_scout",
+        "air_transport",
+        "naval_ship",
+        "naval_sub",
         "orbital",
+        "teleporter",
         "superweapon",
     ];
+    let smoothstep = |e0: f32, e1: f32, x: f32| {
+        let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
     for kind in shapes {
         let mut px = vec![0u8; (sz * sz * 4) as usize];
         for y in 0..sz {
             for x in 0..sz {
                 let fx = (x as f32 + 0.5) / sz as f32 * 2.0 - 1.0;
                 let fy = (y as f32 + 0.5) / sz as f32 * 2.0 - 1.0;
-                let r = (fx * fx + fy * fy).sqrt();
-                let man = fx.abs() + fy.abs();
-                let boxd = fx.abs().max(fy.abs());
-                let inside = match kind {
-                    "commander" => r < 0.78 && (fx.abs() < 0.24 || fy.abs() < 0.24 || man < 0.66),
-                    "factory" => boxd < 0.72 && !(fx.abs() < 0.28 && fy > 0.15),
-                    "fabber" => r < 0.65 && r > 0.28,
-                    "metal_extractor" => man < 0.78 && man > 0.25,
-                    "energy_plant" => (fx + fy * 0.4).abs() < 0.22 && fy.abs() < 0.76,
-                    "radar" => (r < 0.76 && r > 0.56) || (r < 0.34),
-                    "defense" | "air_defense" => fy > -0.68 && fy < 0.68 && fx.abs() < (0.72 - (fy + 0.68) * 0.45),
-                    "bot" => man < 0.68,
-                    "tank" => boxd < 0.64,
-                    "air" => fy < 0.65 && fx.abs() < (0.72 - (0.65 - fy) * 0.52),
-                    "naval" => fy > -0.35 && fy < 0.55 && fx.abs() < 0.74 - fy.max(0.0) * 0.6,
-                    "orbital" => (r < 0.76 && r > 0.50) || r < 0.22,
-                    _ => r < 0.74,
-                };
-                if inside {
+                let d = sd_strategic_icon(kind, fx, fy);
+                // Green = crisp team fill, Red = fill + bright rim, Alpha = dark shadow halo
+                let fill = smoothstep(0.025, -0.025, d);
+                let rim = smoothstep(0.055, 0.0, d.abs()) * 0.45;
+                let halo = smoothstep(0.145, 0.02, d);
+                let alpha = fill.max(halo * 0.88);
+                if alpha > 0.004 {
                     let i = ((y * sz + x) * 4) as usize;
-                    px[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
+                    px[i] = byte((fill + rim).clamp(0.0, 1.0));
+                    px[i + 1] = byte(fill);
+                    px[i + 2] = byte(fill);
+                    px[i + 3] = byte(alpha);
                 }
             }
         }
@@ -344,15 +631,15 @@ fn gen_app_icon(out_dir: &Path) -> Result<(), String> {
 
 pub fn generate_all(out_dir: &Path) -> Result<(), String> {
     let tdir = out_dir.join("textures/terrain");
-    // 6 original planetary biomes + rock strata + metal grid
-    gen_terrain_pair(&tdir, "grass", [0.16, 0.28, 0.14], [0.30, 0.44, 0.21], 101, 2.8)?;
-    gen_terrain_pair(&tdir, "desert", [0.58, 0.44, 0.28], [0.76, 0.62, 0.41], 202, 3.2)?;
-    gen_terrain_pair(&tdir, "lava", [0.14, 0.12, 0.14], [0.48, 0.18, 0.08], 303, 4.0)?;
-    gen_terrain_pair(&tdir, "tropical", [0.12, 0.34, 0.20], [0.26, 0.52, 0.30], 404, 2.6)?;
-    gen_terrain_pair(&tdir, "moon", [0.34, 0.36, 0.40], [0.58, 0.60, 0.64], 505, 3.8)?;
-    gen_terrain_pair(&tdir, "ice", [0.58, 0.72, 0.84], [0.88, 0.94, 0.99], 606, 2.5)?;
-    gen_terrain_pair(&tdir, "rock_layers", [0.26, 0.25, 0.24], [0.46, 0.44, 0.42], 707, 4.5)?;
-    gen_terrain_pair(&tdir, "metal_grid", [0.22, 0.25, 0.30], [0.38, 0.43, 0.48], 808, 2.2)?;
+    // 6 rich original planetary biomes + stratified rock + metallic grid
+    gen_terrain_pair(&tdir, "grass", [0.11, 0.26, 0.11], [0.34, 0.49, 0.19], 101, 3.6)?;
+    gen_terrain_pair(&tdir, "desert", [0.56, 0.41, 0.25], [0.80, 0.64, 0.40], 202, 3.8)?;
+    gen_terrain_pair(&tdir, "lava", [0.12, 0.10, 0.12], [0.54, 0.20, 0.08], 303, 4.4)?;
+    gen_terrain_pair(&tdir, "tropical", [0.09, 0.34, 0.19], [0.28, 0.56, 0.30], 404, 3.2)?;
+    gen_terrain_pair(&tdir, "moon", [0.30, 0.32, 0.37], [0.60, 0.62, 0.67], 505, 4.2)?;
+    gen_terrain_pair(&tdir, "ice", [0.52, 0.70, 0.86], [0.90, 0.96, 1.00], 606, 3.0)?;
+    gen_terrain_pair(&tdir, "rock_layers", [0.25, 0.23, 0.20], [0.50, 0.46, 0.40], 707, 5.2)?;
+    gen_terrain_pair(&tdir, "metal_grid", [0.20, 0.24, 0.30], [0.38, 0.44, 0.50], 808, 2.8)?;
     gen_skybox(out_dir)?;
     gen_effects(out_dir)?;
     gen_strategic_icons(out_dir)?;

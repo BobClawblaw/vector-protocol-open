@@ -575,32 +575,72 @@ fn resolve_si_path(def_id: &str) -> Option<String> {
     let dir = format!("{}/generated/ui/strategic_icons", skin::assets_root());
     let key = if def_id.contains("commander") {
         "commander"
-    } else if def_id.contains("factory") || def_id.contains("orbital_launcher") {
-        "factory"
+    } else if def_id.contains("factory_adv") {
+        "factory_adv"
+    } else if def_id.contains("bot_factory") {
+        "factory_bot"
+    } else if def_id.contains("vehicle_factory") {
+        "factory_veh"
+    } else if def_id.contains("air_factory") || def_id.contains("orbital_launcher") || def_id.contains("orbital_factory") {
+        "factory_air"
+    } else if def_id.contains("naval_factory") {
+        "factory_sea"
+    } else if def_id.contains("fabrication") && def_id.contains("_adv") {
+        "fabber_adv"
     } else if def_id.contains("fabrication") {
         "fabber"
+    } else if def_id.contains("metal_extractor_adv") {
+        "metal_extractor_adv"
     } else if def_id.contains("metal") {
         "metal_extractor"
+    } else if def_id.contains("energy_plant_adv") {
+        "energy_plant_adv"
     } else if def_id.contains("energy") || def_id.contains("solar") {
         "energy_plant"
     } else if def_id.contains("radar") {
         "radar"
-    } else if def_id.contains("nuke") || def_id.contains("control_module") || def_id.contains("delta_v") {
+    } else if def_id.contains("teleporter") {
+        "teleporter"
+    } else if def_id.contains("nuke") || def_id.contains("control_module") || def_id.contains("delta_v") || def_id.contains("unit_cannon") {
         "superweapon"
-    } else if def_id.contains("air_defense") || def_id.contains("_aa") || def_id.contains("flak") {
+    } else if def_id.contains("air_defense") || def_id.contains("_aa") || def_id.contains("flak") || def_id.contains("ion_defense") {
         "air_defense"
-    } else if def_id.contains("defense") || def_id.contains("artillery") || def_id.contains("torpedo_launcher") || def_id.contains("barrier") || def_id.contains("mine") {
-        "defense"
+    } else if def_id.contains("artillery") || def_id.contains("tactical_missile_launcher") {
+        "artillery"
+    } else if def_id.contains("laser_defense_adv") || def_id.contains("laser_defense") || def_id.contains("torpedo_launcher") || def_id.contains("barrier") || def_id.contains("mine") || def_id.contains("shield_pylon") {
+        if def_id.contains("_adv") || def_id.contains("heavy") { "turret_heavy" } else { "turret_laser" }
     } else if def_id.starts_with("orbital/") {
         "orbital"
     } else if def_id.starts_with("air/") {
-        "air"
+        if def_id.contains("bomber") {
+            "air_bomber"
+        } else if def_id.contains("gunship") {
+            "air_gunship"
+        } else if def_id.contains("transport") {
+            "air_transport"
+        } else if def_id.contains("scout") {
+            "air_scout"
+        } else {
+            "air_fighter"
+        }
     } else if def_id.starts_with("sea/") {
-        "naval"
+        if def_id.contains("sub") { "naval_sub" } else { "naval_ship" }
     } else if def_id.contains("tank") || def_id.contains("scout") || def_id.contains("colossus") {
-        "tank"
+        if def_id.contains("mortar") || def_id.contains("artillery") {
+            "tank_arty"
+        } else if def_id.contains("heavy") || def_id.contains("_adv") || def_id.contains("colossus") {
+            "tank_heavy"
+        } else {
+            "tank_light"
+        }
+    } else if def_id.contains("sniper") {
+        "bot_sniper"
+    } else if def_id.contains("bomb") {
+        "bot_bomb"
+    } else if def_id.contains("_adv") || def_id.contains("heavy") || def_id.contains("spider") {
+        "bot_heavy"
     } else {
-        "bot"
+        "bot_assault"
     };
     let full = format!("{dir}/icon_si_{key}.png");
     std::path::Path::new(&full).is_file().then_some(full)

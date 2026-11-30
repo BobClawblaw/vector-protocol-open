@@ -746,13 +746,13 @@ fn play_local_world(
                 .is_some_and(|prev| prev.pos.distance_squared(p) > 0.002);
 
             if def.is_factory && !e.queue.is_empty() {
-                target_fac = target_fac.max(local_gain(&rig, p, LOCAL_RADIUS, 0.24));
+                target_fac = target_fac.max(local_gain(&rig, p, LOCAL_RADIUS, 0.035));
             } else if let Order::Build(bid) = e.order
                 && let Some(b) = world.entity(bid)
                 && b.under_construction
                 && world.in_build_range(e, b)
             {
-                target_beam = target_beam.max(local_gain(&rig, p, LOCAL_RADIUS, 0.22));
+                target_beam = target_beam.max(local_gain(&rig, p, LOCAL_RADIUS, 0.045));
             }
 
             if moved {
@@ -763,9 +763,9 @@ fn play_local_world(
                         cmd_walking_pos = Some(p);
                     }
                 } else if def.is_air {
-                    target_air = target_air.max(local_gain(&rig, p, LOCAL_RADIUS * 1.15, 0.16));
+                    target_air = target_air.max(local_gain(&rig, p, LOCAL_RADIUS * 1.15, 0.035));
                 } else if !def.is_structure {
-                    target_tank = target_tank.max(local_gain(&rig, p, LOCAL_RADIUS * 0.85, 0.14));
+                    target_tank = target_tank.max(local_gain(&rig, p, LOCAL_RADIUS * 0.85, 0.025));
                 }
             }
         }
