@@ -22,8 +22,112 @@ impl Plugin for SystemsVfxPlugin {
         app.init_resource::<SystemBoardsSpawned>()
             .init_resource::<TransientBlasts>()
             .init_resource::<WreckMeshes>()
-            .add_systems(Update, (ensure_system_boards, sync_wreck_meshes, draw_systems_vfx));
+            .init_resource::<CommandAuras>()
+            .add_systems(
+                Update,
+                (ensure_system_boards, sync_wreck_meshes, sync_command_auras, draw_systems_vfx),
+            );
     }
+}
+
+/// 3D translucent holographic Command Aura rings smoothly gliding under each Commander.
+#[derive(Resource, Default)]
+struct CommandAuras {
+    inner_mesh: Option<Handle<Mesh>>,
+    outer_mesh: Option<Handle<Mesh>>,
+    mats: [Option<Handle<StandardMaterial>>; 2],
+    spawned: HashMap<u32, (Entity, Entity)>,
+}
+
+fn sync_command_auras(
+    mut commands: Commands,
+    pb: Res<Playback>,
+    time: Res<Time>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut mats: ResMut<Assets<StandardMaterial>>,
+    mut auras: ResMut<CommandAuras>,
+    mut transforms: Query<&mut Transform>,
+) {
+    let world = &pb.replayer.world;
+    let sys = world.system_mode;
+    let t = time.elapsed_secs();
+
+    let inner_mesh = auras
+        .inner_mesh
+        .get_or_insert_with(|| meshes.add(Torus::new(7.8, 8.45).mesh().minor_resolution(8).major_resolution(42)))
+        .clone();
+    let outer_mesh = auras
+        .outer_mesh
+        .get_or_insert_with(|| meshes.add(Torus::new(10.6, 10.95).mesh().minor_resolution(6).major_resolution(48)))
+        .clone();
+    for team in 0..2 {
+        if auras.mats[team].is_none() {
+            let (col, em) = if team == 0 {
+                (Color::srgba(0.14, 0.90, 1.0, 0.58), LinearRgba::rgb(0.45, 2.8, 3.6))
+            } else {
+                (Color::srgba(1.0, 0.68, 0.14, 0.58), LinearRgba::rgb(3.6, 1.9, 0.35))
+            };
+            auras.mats[team] = Some(mats.add(StandardMaterial {
+                base_color: col,
+                emissive: em,
+                alpha_mode: AlphaMode::Add,
+                unlit: true,
+                cull_mode: None,
+                ..default()
+            }));
+        }
+    }
+
+    let mut live = HashSet::new();
+    for e in &world.entities {
+        if !world.roster.units[e.def].is_commander {
+            continue;
+        }
+        live.insert(e.id);
+        let p = entity_bevy_pos(e.body, e.pos, sys);
+        let pos = if sys { Vec3::new(p.x, 0.6, p.z) } else { on_surface(p, 0.65) };
+        let pulse = 1.0 + (t * 2.5).sin() * 0.04;
+        if let Some(&(e_in, e_out)) = auras.spawned.get(&e.id) {
+            if let Ok(mut tf) = transforms.get_mut(e_in) {
+                tf.translation = pos;
+                tf.scale = Vec3::new(pulse, 0.25, pulse);
+                tf.rotation = Quat::from_rotation_y(t * 0.7);
+            }
+            if let Ok(mut tf) = transforms.get_mut(e_out) {
+                tf.translation = pos + Vec3::Y * 0.2;
+                tf.scale = Vec3::new(1.0 / pulse, 0.25, 1.0 / pulse);
+                tf.rotation = Quat::from_rotation_y(-t * 0.45);
+            }
+        } else {
+            let mat = auras.mats[e.owner.0 as usize % 2].clone().unwrap();
+            let e_in = commands
+                .spawn((
+                    Mesh3d(inner_mesh.clone()),
+                    MeshMaterial3d(mat.clone()),
+                    Transform::from_translation(pos).with_scale(Vec3::new(1.0, 0.25, 1.0)),
+                    bevy::light::NotShadowCaster,
+                ))
+                .id();
+            let e_out = commands
+                .spawn((
+                    Mesh3d(outer_mesh.clone()),
+                    MeshMaterial3d(mat),
+                    Transform::from_translation(pos + Vec3::Y * 0.2).with_scale(Vec3::new(1.0, 0.25, 1.0)),
+                    bevy::light::NotShadowCaster,
+                ))
+                .id();
+            auras.spawned.insert(e.id, (e_in, e_out));
+        }
+    }
+    auras.spawned.retain(|id, &mut (a, b)| {
+        if live.contains(id) {
+            true
+        } else {
+            commands.entity(a).despawn();
+            commands.entity(b).despawn();
+            false
+        }
+    });
 }
 
 #[derive(Resource, Default)]
@@ -293,11 +397,13 @@ fn draw_systems_vfx(
     time: Res<Time>,
     mut gizmos: Gizmos,
     mut blasts: ResMut<TransientBlasts>,
+    mut fx: ResMut<crate::fx::Effects>,
 ) {
     let world = &pb.replayer.world;
     let sys = world.system_mode;
     let dt = time.delta_secs().min(0.1);
     let t = time.elapsed_secs();
+    fx.beams.clear();
 
     let ground = |body: u8, pos: vp_sim::vec3::V3, lift: f32| -> Vec3 {
         let p = entity_bevy_pos(body, pos, sys);
@@ -373,34 +479,27 @@ fn draw_systems_vfx(
 
     // 2. Battlefield wreckage piles are rendered as real 3D charred debris meshes in `sync_wreck_meshes`.
 
-    // 3. Commander Holographic Aura Rings, Nano-Lathe Construction Beams & Factory Assembly Lasers!
+    // 3. Volumetric HDR Nano-Lathe Construction Beams, Factory Gantry Lasers, & Burning Battle Smoke!
     for e in &world.entities {
         if e.under_construction {
             continue;
         }
         let def = &world.roster.units[e.def];
-        let team_beam = if e.owner.0 == 0 {
-            Color::srgba(0.16, 0.94, 1.0, 0.95)
+        let team_rgb = if e.owner.0 == 0 {
+            [0.14, 0.88, 1.0]
         } else {
-            Color::srgba(1.0, 0.72, 0.16, 0.95)
+            [1.0, 0.65, 0.14]
         };
-        let team_core = Color::srgba(0.88, 0.98, 1.0, 0.92);
+        let team_col = Color::srgb(team_rgb[0], team_rgb[1], team_rgb[2]);
 
-        // 3a. Sleek rotating holographic Command Aura Ring beneath each Commander
-        if def.is_commander {
-            let c = ground(e.body, e.pos, 0.7);
-            let r_in = 8.2 + (t * 2.6).sin() * 0.45;
-            let r_out = 10.6;
-            draw_ring_xz(&mut gizmos, c, r_in, team_beam.with_alpha(0.72), 28);
-            draw_ring_xz(&mut gizmos, c + Vec3::Y * 0.35, r_out, team_beam.with_alpha(0.32), 28);
-            for k in 0..4 {
-                let a = t * 0.95 + k as f32 * std::f32::consts::FRAC_PI_2;
-                let dir = Vec3::new(a.cos(), 0.0, a.sin());
-                gizmos.line(c + dir * (r_in - 0.5), c + dir * (r_out + 1.4), team_core);
-            }
+        // 3a. Emit rising dark smoke & glowing embers from heavily damaged (<45% HP) burning units!
+        if !pb.paused && e.hp < def.health * vp_sim::Fixed::from_f64(0.45) && ((world.tick + e.id * 7) % 5 == 0) {
+            let p = ground(e.body, e.pos, 3.5);
+            let sc = if def.is_commander || def.is_structure { 1.45 } else { 0.85 };
+            fx.dark_smoke(p, sc);
         }
 
-        // 3b. Active Nano-Lathe Construction Beams from every building Commander & Fabber!
+        // 3b. Volumetric HDR Nano-Lathe Construction Beams from every building Commander & Fabber!
         if let vp_sim::sim::Order::Build(bid) = e.order
             && let Some(target) = world.entity(bid)
             && target.under_construction
@@ -412,15 +511,14 @@ fn draw_systems_vfx(
             let sweep_r = (tdef.footprint.to_f64() as f32 * 0.42).clamp(2.5, 9.0);
             let phase = e.id as f32 * 1.7 + t * 2.8;
             let a = ground(e.body, e.pos, h_src);
-            let b_center = ground(target.body, target.pos, 1.4 + prog * 7.5);
+            let b_center = ground(target.body, target.pos, 1.6 + prog * 7.5);
             let b = b_center + Vec3::new(phase.sin() * sweep_r, 0.0, (phase * 0.73).cos() * sweep_r);
-            // Multi-strand crackling plasma nano-lathe arc + glowing weld target reticle
-            gizmos.line(a, b, team_core);
-            gizmos.line(a + Vec3::Y * 0.55, b + Vec3::new(0.4, 0.3, -0.4), team_beam);
-            gizmos.line(a - Vec3::Y * 0.55, b + Vec3::new(-0.4, -0.2, 0.4), team_beam);
-            let ring_r = (tdef.footprint.to_f64() as f32 * 0.72).clamp(5.0, 18.0);
-            draw_ring_xz(&mut gizmos, ground(target.body, target.pos, 1.0), ring_r, team_beam.with_alpha(0.65), 20);
-            draw_ring_xz(&mut gizmos, b, 2.2 + (t * 14.0).sin().abs() * 1.4, team_core, 10);
+            let w = if def.is_commander { 1.15 } else { 0.78 };
+            fx.push_beam(a, b, team_rgb, w);
+            // Cast live dynamic team-colored welding light onto the rising structure!
+            if (world.tick + e.id) % 4 == 0 {
+                fx.push_flash(b + Vec3::Y * 2.0, team_col, 240_000.0, 38.0, 0.14);
+            }
         }
 
         // 3c. Active Factory Overhead Gantry Assembly Beams onto the materializing hologram!
@@ -432,35 +530,40 @@ fn draw_systems_vfx(
             let left = ground(e.body, e.pos, g_y) + Vec3::new(-fp * 0.24, 0.0, sweep);
             let right = ground(e.body, e.pos, g_y) + Vec3::new(fp * 0.24, 0.0, sweep);
             let focus = pad + Vec3::new((t * 3.4 + e.id as f32).sin() * 2.2, (t * 2.1).cos().abs() * 2.4, sweep * 0.55);
-            gizmos.line(left, focus, team_beam);
-            gizmos.line(right, focus, team_beam);
-            gizmos.line(left + Vec3::Y * 0.3, focus, team_core.with_alpha(0.75));
-            draw_ring_xz(&mut gizmos, focus, 2.0 + (t * 12.0).sin().abs() * 1.0, team_core, 10);
+            fx.push_beam(left, focus, team_rgb, 0.65);
+            fx.push_beam(right, focus, team_rgb, 0.65);
+            if !pb.paused && ((world.tick + e.id) % 6 == 0) {
+                fx.weld_spark(focus, e.owner.0 as usize);
+            }
         }
     }
 
-    // 3d. Repair & factory-assist beams (emerald-cyan welding arcs)
+    // 3d. Rising residual smoke plumes from recent charred battlefield wrecks
+    if !pb.paused {
+        for (wi, w) in world.wrecks.iter().enumerate() {
+            if w.metal > vp_sim::Fixed::from_int(140) && ((world.tick as usize + wi * 13) % 14 == 0) {
+                let p = ground(w.body, w.pos, 1.8);
+                fx.dark_smoke(p, 0.95);
+            }
+        }
+    }
+
+    // 3e. Volumetric Repair & factory-assist beams (luminous emerald-cyan welding arcs)
     for &(fid, tid) in &world.repair_beams {
         if let (Some(f), Some(target)) = (world.entity(fid), world.entity(tid)) {
             let h_src = if world.roster.units[f.def].is_commander { 10.5 } else { 6.5 };
             let a = ground(f.body, f.pos, h_src);
             let b = ground(target.body, target.pos, 5.5);
-            let beam = Color::srgba(0.15, 1.0, 0.72, 0.95);
-            gizmos.line(a, b, Color::srgba(0.85, 1.0, 0.96, 0.95));
-            gizmos.line(a + Vec3::Y * 0.7, b + Vec3::Y * 0.7, beam);
-            gizmos.line(a - Vec3::Y * 0.6, b - Vec3::Y * 0.4, beam.with_alpha(0.75));
-            draw_ring_xz(&mut gizmos, b, 6.0 + (t * 8.0).sin().abs() * 3.0, beam, 14);
+            fx.push_beam(a, b, [0.12, 1.0, 0.72], 0.92);
         }
     }
 
-    // 4. Reclaim extractor beams (golden-amber beams)
+    // 4. Volumetric Reclaim extractor beams (golden-amber beams)
     for &(fid, wpos) in &world.reclaim_beams {
         if let Some(f) = world.entity(fid) {
             let a = ground(f.body, f.pos, 7.0);
             let b = ground(f.body, wpos, 2.0);
-            let beam = Color::srgba(1.0, 0.78, 0.22, 0.95);
-            gizmos.line(a, b, beam);
-            draw_ring_xz(&mut gizmos, b, 5.0 + (t * 10.0).cos().abs() * 2.5, beam, 12);
+            fx.push_beam(a, b, [1.0, 0.78, 0.20], 0.82);
         }
     }
 

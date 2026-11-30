@@ -10,12 +10,18 @@ pub type GroundMaterial = ExtendedMaterial<StandardMaterial, GroundDetail>;
 
 #[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
 pub struct GroundDetail {
-    /// x: tile repeats across a cube face, y: strength, z: fade-out distance.
+    /// x: tile repeats across battlefield, y: micro-detail strength, z: fade distance, w: cloud time.
     #[uniform(100)]
     pub params: Vec4,
     #[texture(101)]
     #[sampler(102)]
     pub texture: Handle<Image>,
+    /// rgb: stratified cliff rock albedo (linear), w: magma fissure glow strength (0 or 1).
+    #[uniform(103)]
+    pub rock_color: Vec4,
+    /// rgb: high-altitude snow/caprock albedo (linear), w: snow line elevation (world Y).
+    #[uniform(104)]
+    pub snow_color: Vec4,
 }
 
 impl MaterialExtension for GroundDetail {

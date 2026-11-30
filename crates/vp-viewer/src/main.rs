@@ -749,32 +749,32 @@ fn setup(
             Tonemapping::TonyMcMapface,
             bevy::render::view::ColorGrading {
                 global: bevy::render::view::ColorGradingGlobal {
-                    exposure: 0.05,
-                    temperature: 0.025,
+                    exposure: 0.06,
+                    temperature: 0.02,
                     tint: -0.01,
                     hue: 0.0,
-                    post_saturation: 1.08,
+                    post_saturation: 1.07,
                     ..default()
                 },
                 shadows: bevy::render::view::ColorGradingSection {
-                    saturation: 1.04,
-                    contrast: 1.06,
-                    gamma: 0.98,
-                    gain: 0.98,
-                    lift: -0.006,
+                    saturation: 1.08,
+                    contrast: 0.96,
+                    gamma: 1.04,
+                    gain: 1.04,
+                    lift: 0.005,
                 },
                 midtones: bevy::render::view::ColorGradingSection {
-                    saturation: 1.06,
-                    contrast: 1.04,
+                    saturation: 1.05,
+                    contrast: 1.03,
                     gamma: 1.0,
                     gain: 1.02,
                     lift: 0.0,
                 },
                 highlights: bevy::render::view::ColorGradingSection {
                     saturation: 1.02,
-                    contrast: 1.03,
+                    contrast: 1.02,
                     gamma: 1.0,
-                    gain: 1.04,
+                    gain: 1.03,
                     lift: 0.0,
                 },
             },
@@ -798,8 +798,8 @@ fn setup(
                 ..default()
             }),
             AmbientLight {
-                color: Color::srgb(0.48, 0.62, 0.88),
-                brightness: 175.0,
+                color: Color::srgb(0.48, 0.66, 0.96),
+                brightness: 520.0,
                 ..default()
             },
             planet::env_light(&style, &mut images),

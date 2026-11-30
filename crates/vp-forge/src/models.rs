@@ -1434,20 +1434,22 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
     sc
 }
 
-/// High-detail 512x512 sci-fi hard-surface PBR panel texture atlases (diffuse + mask + material + normal).
+/// High-detail 1024x1024 sci-fi hard-surface PBR panel texture atlases (diffuse + mask + material + normal).
+/// Features chamfered panel bevels, brushed titanium grain, metallic edge wear, recessed radiator louvers,
+/// rivets, cavity ambient occlusion, and deep Sobel tangent-space normal maps.
 fn write_shared_textures(out_dir: &Path) -> Result<(), String> {
-    let w = 512u32;
-    let h = 512u32;
+    let w = 1024u32;
+    let h = 1024u32;
     let tex_dir = out_dir.join("textures/units");
     std::fs::create_dir_all(&tex_dir).map_err(|e| e.to_string())?;
 
     // 4 distinct sleek aerospace alloy PBR material classes: mech, armor, aero, struct
     let classes: &[(&str, [f32; 3], [f32; 3], [f32; 3], u8, u8)] = &[
         // (name, dark_obsidian_armor, high_contrast_primary, sleek_secondary, gloss, metallic)
-        ("mech",   [58.0, 66.0, 78.0],  [226.0, 232.0, 240.0], [114.0, 124.0, 138.0], 215, 245),
-        ("armor",  [52.0, 58.0, 66.0],  [218.0, 224.0, 230.0], [104.0, 114.0, 126.0], 195, 235),
-        ("aero",   [64.0, 74.0, 88.0],  [234.0, 240.0, 248.0], [128.0, 138.0, 152.0], 235, 250),
-        ("struct", [56.0, 64.0, 72.0],  [220.0, 226.0, 234.0], [110.0, 118.0, 128.0], 198, 232),
+        ("mech",   [64.0, 72.0, 86.0],  [230.0, 236.0, 244.0], [118.0, 128.0, 144.0], 222, 246),
+        ("armor",  [56.0, 62.0, 72.0],  [222.0, 228.0, 236.0], [108.0, 118.0, 132.0], 204, 238),
+        ("aero",   [68.0, 78.0, 94.0],  [238.0, 244.0, 252.0], [132.0, 144.0, 158.0], 240, 250),
+        ("struct", [60.0, 68.0, 78.0],  [224.0, 230.0, 238.0], [114.0, 124.0, 136.0], 208, 236),
     ];
 
     for &(cname, d_dark, d_pri, d_sec, gloss, metal) in classes {
@@ -1462,43 +1464,56 @@ fn write_shared_textures(out_dir: &Path) -> Result<(), String> {
                 let bottom = y >= h / 2;
                 let lx = (x % (w / 2)) as i32;
                 let ly = (y % (h / 2)) as i32;
-                let s = (w / 2) as i32;
+                let s = (w / 2) as i32; // 512 per quadrant
 
-                // Clean architectural sci-fi panel geometry (ZERO gritty noise!)
-                let border = lx < 5 || ly < 5 || lx >= s - 5 || ly >= s - 5;
-                let seam_main = ((lx - s / 2).abs() == 0 || (ly - s / 2).abs() == 0)
-                    && lx > 10 && ly > 10 && lx < s - 10 && ly < s - 10;
-                let seam_sub = (ly == s / 4 || ly == 3 * s / 4) && lx > 22 && lx < s - 22;
-                let diag_cut = cname == "aero" && ((lx + ly - s).abs() <= 1) && lx > 30 && lx < s - 30;
-                let vent = lx > 28 && lx < 92 && ly > s - 62 && ly < s - 22 && (ly % 7 < 2);
-                let hazard = cname == "struct" && ly > s - 24 && ly < s - 10 && (((lx + ly) / 14) % 2 == 0);
-                let rivet = ((lx - 18).abs() <= 1 || (lx - (s - 19)).abs() <= 1)
-                    && ((ly - 18).abs() <= 1 || (ly - (s - 19)).abs() <= 1);
-                // Smooth subtle aerospace directional sheen gradient across each panel
-                let panel_grad = 0.94 + 0.12 * (1.0 - (ly % (s / 2)) as f32 / (s as f32 * 0.5));
+                // Distance to panel edges for crisp chamfered bevels + subtle metallic edge highlight
+                let edge_d = lx.min(ly).min(s - 1 - lx).min(s - 1 - ly);
+                let border = edge_d < 8;
+                let bevel_hi = edge_d >= 8 && edge_d < 15;
+                let seam_main = ((lx - s / 2).abs() <= 1 || (ly - s / 2).abs() <= 1)
+                    && edge_d > 16;
+                let seam_bevel = ((lx - s / 2).abs() == 3 || (ly - s / 2).abs() == 3)
+                    && edge_d > 18;
+                let seam_sub = ((ly - s / 4).abs() <= 1 || (ly - 3 * s / 4).abs() <= 1)
+                    && lx > 42 && lx < s - 42;
+                let diag_cut = cname == "aero" && ((lx + ly - s).abs() <= 2) && lx > 56 && lx < s - 56;
+                let vent = lx > 54 && lx < 184 && ly > s - 124 && ly < s - 44 && (ly % 12 < 4);
+                let louver_r = lx > s - 184 && lx < s - 54 && ly > 44 && ly < 110 && (lx % 14 < 4);
+                let hazard = cname == "struct" && ly > s - 46 && ly < s - 20 && (((lx + ly) / 24) % 2 == 0);
+                // Precision hex bolts near quadrant corners & center seams
+                let rivet = ((lx - 32).abs() <= 3 || (lx - (s - 33)).abs() <= 3 || (lx - (s / 2 - 20)).abs() <= 2)
+                    && ((ly - 32).abs() <= 3 || (ly - (s - 33)).abs() <= 3);
+                // Subtle brushed-titanium directional micro-grain + smooth aerospace panel gradient
+                let grain_h = ((x.wrapping_mul(37) ^ (y / 3).wrapping_mul(913)) & 31) as f32 / 31.0;
+                let brushed = 0.96 + 0.08 * grain_h;
+                let panel_grad = (0.93 + 0.13 * (1.0 - (ly % (s / 2)) as f32 / (s as f32 * 0.5))) * brushed;
 
-                // Smooth heightfield for crisp Sobel panel bevel normals
+                // Crisp multi-level heightfield for deep Sobel tangent-space normals
                 let hf = if border || seam_main || diag_cut {
-                    0.15
-                } else if seam_sub || vent {
-                    0.28
+                    0.10
+                } else if vent || louver_r {
+                    0.20
+                } else if seam_sub {
+                    0.30
                 } else if rivet {
-                    0.88
-                } else if lx < 9 || ly < 9 || lx >= s - 9 || ly >= s - 9 {
-                    0.76
+                    0.92
+                } else if bevel_hi || seam_bevel {
+                    0.82
                 } else {
-                    0.64
+                    0.66 + (grain_h - 0.5) * 0.04
                 };
                 height[(y * w + x) as usize] = hf;
 
                 let shade = if border {
-                    0.52
-                } else if seam_main || diag_cut || vent {
-                    0.58
+                    0.48
+                } else if seam_main || diag_cut || vent || louver_r {
+                    0.54
                 } else if seam_sub {
-                    0.78
+                    0.74
                 } else if rivet {
-                    1.15
+                    1.22
+                } else if bevel_hi || seam_bevel {
+                    1.14 * brushed
                 } else if hazard {
                     0.76
                 } else {
@@ -1506,14 +1521,14 @@ fn write_shared_textures(out_dir: &Path) -> Result<(), String> {
                 };
 
                 let (d_rgb, m_rgb, p_rgb) = match (right, bottom) {
-                    (false, false) => (d_dark, [12, 22, 0], [210, gloss, metal]),
-                    (true, false) => (d_pri, [242, 18, 0], [225, gloss, (metal as u16 * 9 / 10) as u8]),
-                    (false, true) => (d_sec, [38, 220, 0], [200, gloss.saturating_sub(15), metal]),
+                    (false, false) => (d_dark, [12, 22, 0], [215, gloss, metal]),
+                    (true, false) => (d_pri, [244, 16, 0], [230, gloss, (metal as u16 * 9 / 10) as u8]),
+                    (false, true) => (d_sec, [36, 222, 0], [205, gloss.saturating_sub(14), metal]),
                     (true, true) => {
                         let dx = (lx - s / 2) as f32 / (s as f32 * 0.5);
                         let dy = (ly - s / 2) as f32 / (s as f32 * 0.5);
-                        let glow = (1.18 - (dx * dx + dy * dy).sqrt() * 0.32).clamp(0.72, 1.18);
-                        ([248.0 * glow, 252.0 * glow, 255.0], [215, 35, 255], [255, 245, 110])
+                        let glow = (1.20 - (dx * dx + dy * dy).sqrt() * 0.34).clamp(0.72, 1.20);
+                        ([248.0 * glow, 252.0 * glow, 255.0], [215, 35, 255], [255, 245, 115])
                     }
                 };
 
@@ -1524,28 +1539,34 @@ fn write_shared_textures(out_dir: &Path) -> Result<(), String> {
                 diff[idx + 2] = (d_rgb[2] * k).clamp(0.0, 255.0) as u8;
                 diff[idx + 3] = 255;
 
-                let m_scale = if seam_main || border || vent { 0.40 } else { 1.0 };
+                let m_scale = if seam_main || border || vent || louver_r { 0.36 } else { 1.0 };
                 mask[idx] = (m_rgb[0] as f32 * m_scale) as u8;
                 mask[idx + 1] = (m_rgb[1] as f32 * m_scale) as u8;
                 mask[idx + 2] = m_rgb[2];
                 mask[idx + 3] = 255;
 
                 mat[idx] = p_rgb[0];
-                mat[idx + 1] = if seam_main || vent || border { 45 } else { p_rgb[1] };
+                mat[idx + 1] = if seam_main || vent || louver_r || border {
+                    42
+                } else if bevel_hi || rivet {
+                    248
+                } else {
+                    p_rgb[1]
+                };
                 mat[idx + 2] = p_rgb[2];
                 mat[idx + 3] = 255;
             }
         }
 
-        // Bake crisp Sobel tangent-space normal map from panel heightfield
+        // Bake deep Sobel tangent-space normal map from 1024x1024 panel heightfield
         let mut norm = vec![0u8; (w * h * 4) as usize];
         let at_h = |ix: i32, iy: i32| {
             height[(iy.clamp(0, h as i32 - 1) as u32 * w + ix.clamp(0, w as i32 - 1) as u32) as usize]
         };
         for y in 0..h as i32 {
             for x in 0..w as i32 {
-                let dx = (at_h(x + 1, y) - at_h(x - 1, y)) * 3.8;
-                let dy = (at_h(x, y + 1) - at_h(x, y - 1)) * 3.8;
+                let dx = (at_h(x + 1, y) - at_h(x - 1, y)) * 5.2;
+                let dy = (at_h(x, y + 1) - at_h(x, y - 1)) * 5.2;
                 let len = (dx * dx + dy * dy + 1.0).sqrt();
                 let idx = ((y as u32 * w + x as u32) * 4) as usize;
                 norm[idx] = (((-dx / len) * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0) as u8;

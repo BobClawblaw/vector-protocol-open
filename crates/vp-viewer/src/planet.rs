@@ -182,11 +182,11 @@ pub fn skybox_cubemap(_seed: u64, images: &mut Assets<Image>) -> Option<Handle<I
     Some(images.add(cube))
 }
 
-/// Build a procedural sky/sun/ground cubemap matching this planet's lighting
-/// so metallic unit armor and water reflect realistic sky & sun highlights.
+/// Build a high-contrast procedural golden-hour sky/sun/ground cubemap matching
+/// this planet's lighting so clearcoat armor and water gleam with realistic reflections.
 fn cubemap(style: &crate::terrain::Style, sharp: bool) -> Image {
-    let n = 16usize;
-    let sun_dir = Vec3::new(0.45, 0.42, 0.78).normalize();
+    let n = 32usize;
+    let sun_dir = Vec3::new(0.56, 0.56, 0.61).normalize();
     let [sr, sg, sb] = style.sun;
     let [kr, kg, kb] = style.sky;
     let atmo = style.atmosphere.unwrap_or([kr, kg, kb, 0.4]);
@@ -207,12 +207,13 @@ fn cubemap(style: &crate::terrain::Style, sharp: bool) -> Image {
                 let v = (y as f32 + 0.5) / n as f32 * 2.0 - 1.0;
                 let dir = (fwd + right * u + down * v).normalize();
                 let sky_t = (dir.y * 0.5 + 0.5).clamp(0.0, 1.0);
-                let horiz = (1.0 - dir.y.abs()).powf(3.0);
+                let ground_t = (-dir.y).clamp(0.0, 1.0);
+                let horiz = (1.0 - dir.y.abs()).powf(2.6);
                 let sdot = dir.dot(sun_dir).max(0.0);
-                let sun_spot = sdot.powf(if sharp { 24.0 } else { 3.0 }) * if sharp { 1.4 } else { 0.45 };
-                let r = (0.06 + kr * 0.35 * sky_t + atmo[0] * 0.28 * horiz + sr * sun_spot).min(1.0);
-                let g = (0.07 + kg * 0.40 * sky_t + atmo[1] * 0.30 * horiz + sg * sun_spot).min(1.0);
-                let b = (0.10 + kb * 0.52 * sky_t + atmo[2] * 0.36 * horiz + sb * sun_spot).min(1.0);
+                let sun_spot = sdot.powf(if sharp { 36.0 } else { 3.5 }) * if sharp { 1.8 } else { 0.55 };
+                let r = (0.09 + kr * 0.36 * sky_t + atmo[0] * 0.34 * horiz + 0.14 * ground_t + sr * sun_spot).min(1.0);
+                let g = (0.11 + kg * 0.42 * sky_t + atmo[1] * 0.34 * horiz + 0.18 * ground_t + sg * sun_spot).min(1.0);
+                let b = (0.14 + kb * 0.56 * sky_t + atmo[2] * 0.40 * horiz + 0.12 * ground_t + sb * sun_spot).min(1.0);
                 data.extend_from_slice(&[to_u8(r), to_u8(g), to_u8(b), 255]);
             }
         }
@@ -241,7 +242,7 @@ pub fn env_light(style: &crate::terrain::Style, images: &mut Assets<Image>) -> E
     EnvironmentMapLight {
         diffuse_map: images.add(cubemap(style, false)),
         specular_map: images.add(cubemap(style, true)),
-        intensity: 480.0,
+        intensity: 620.0,
         ..default()
     }
 }
@@ -250,8 +251,8 @@ pub const HALF_X: f32 = MAP_HALF_X as f32;
 pub const HALF_Z: f32 = MAP_HALF_Y as f32;
 /// Scenic sloped border apron outside the playable battlefield.
 pub const SKIRT: f32 = 90.0;
-const GRID_X: usize = 280;
-const GRID_Z: usize = 184;
+const GRID_X: usize = 360;
+const GRID_Z: usize = 240;
 const ROCK_TILE: f32 = 28.0;
 /// How far below the surface the water plane sits, and how deep lakes are cut.
 pub const WATER_DROP: f32 = 0.8;
@@ -372,11 +373,14 @@ impl Lakes {
     }
 }
 
-/// Drawn ground Y height at `(p.x, p.z)`: relief on land, cut beds under lakes,
-/// and a clean beveled cliff drop along the outer tabletop skirt.
+/// Drawn ground Y height at `(p.x, p.z)`: rolling hills + monumental 3D ridged
+/// alpine mountains + cut lake beds + beveled outer tabletop skirt.
 pub fn ground_height(lakes: &[&Shape], p: Vec3) -> f32 {
     let q = Vec3::new(p.x, 0.0, p.z);
-    let base = crate::terrain::relief(q) - bed_depth(lakes.iter().copied(), q);
+    let mtn = crate::terrain::mountain_height(q);
+    let bed = bed_depth(lakes.iter().copied(), q);
+    // Allow island mountains to rise smoothly out of lakes while carving basins elsewhere
+    let base = crate::terrain::relief(q) + mtn - bed * (1.0 - (mtn / 14.0).clamp(0.0, 1.0));
     let ox = ((q.x.abs() - HALF_X) / SKIRT).clamp(0.0, 1.0);
     let oz = ((q.z.abs() - HALF_Z) / SKIRT).clamp(0.0, 1.0);
     let rim = ox.max(oz);
@@ -737,6 +741,33 @@ pub fn spawn(
         Some((img, repeats)) => (images.add(img), repeats),
         None => (Handle::default(), 0.0),
     };
+    // Bespoke geological cliff rock + alpine snow/caprock palettes per planet biome
+    let (rock_color, snow_color) = match style.name.as_str() {
+        "desert" => (
+            Vec4::new(0.42, 0.24, 0.14, 0.0), // Warm red-ochre sandstone canyons
+            Vec4::new(0.72, 0.54, 0.34, 24.0), // Sun-bleached mesa sandstone caprock
+        ),
+        "lava" => (
+            Vec4::new(0.09, 0.08, 0.10, 1.35), // Obsidian basalt + glowing volcanic veins
+            Vec4::new(0.18, 0.16, 0.18, -1.0), // No snow on lava
+        ),
+        "tropical" => (
+            Vec4::new(0.20, 0.22, 0.19, 0.0), // Dark volcanic karst stone
+            Vec4::new(0.12, 0.38, 0.16, 16.0), // Lush highland cloud-forest moss crests
+        ),
+        "moon" => (
+            Vec4::new(0.22, 0.24, 0.28, 0.0), // Lunar crater basalt
+            Vec4::new(0.56, 0.58, 0.64, 18.0), // Bright sunlit regolith ridge dust
+        ),
+        "ice_boss" => (
+            Vec4::new(0.16, 0.24, 0.36, 0.0), // Glacial slate-blue granite
+            Vec4::new(0.84, 0.93, 1.00, 11.0), // Sparkling polar snowpack
+        ),
+        _ => (
+            Vec4::new(0.22, 0.24, 0.27, 0.0), // Rich natural alpine slate-granite cliffs
+            Vec4::new(0.84, 0.89, 0.95, 22.0), // Crisp snow dusting strictly on high alpine summits!
+        ),
+    };
     let mut spawned_ground = Vec::with_capacity(1);
     if let Some(maps) = faces.into_iter().next() {
         let color = images.add(crate::terrain::mipmapped(res, maps.color, true));
@@ -745,18 +776,20 @@ pub fn spawn(
             base: StandardMaterial {
                 base_color_texture: Some(color),
                 normal_map_texture: Some(normal),
-                perceptual_roughness: 0.92,
-                reflectance: 0.3,
+                perceptual_roughness: 0.90,
+                reflectance: 0.32,
                 ..default()
             },
             extension: crate::ground::GroundDetail {
                 params: Vec4::new(
                     repeats,
                     if repeats > 0.0 { 1.1 } else { 0.0 },
-                    340.0,
+                    380.0,
                     if has_clouds { 0.01 } else { 0.0 },
                 ),
                 texture: detail.clone(),
+                rock_color,
+                snow_color,
             },
         });
         spawned_ground.push(gm.clone());
@@ -818,28 +851,14 @@ pub fn spawn(
         NotShadowCaster,
     ));
     commands.insert_resource(Water(water));
-    let rock = mats.add(StandardMaterial {
-        base_color_texture: Some(rock_tex),
-        perceptual_roughness: 0.9,
-        ..default()
-    });
-    // Rock the planet has no brush models for (see `dressing`) is drawn as a
-    // procedural massif.
-    for (i, s) in shapes
-        .iter()
-        .enumerate()
-        .filter(|(_, s)| s.kind == Terrain::Cliff && style.rock(s.centre, s.radius).is_none())
-    {
-        commands.spawn((
-            Mesh3d(meshes.add(massif_mesh(s, i as u32))),
-            MeshMaterial3d(rock.clone()),
-        ));
-    }
+    // Mountains are sculpted seamlessly into `ground_mesh` (`terrain::mountain_height`);
+    // skip spawning legacy `massif_mesh` caps so zero low-poly cones appear.
+    let _ = rock_tex;
 
     // Key sun direction & deep-space backdrop (flat battlefield keeps skies clear
     // at all tactical zoom heights while casting drifting cloud shadows on ground).
     let _ = (atmo_mats, cloud_mats, cloud_tex);
-    let sun_from = Vec3::new(0.45, 0.72, 0.52).normalize();
+    let sun_from = Vec3::new(0.56, 0.56, 0.61).normalize();
     // Visible glowing solar disc + soft golden corona aligned with the sun light
     let [sr, sg, sb] = style.sun;
     let top = sr.max(sg).max(sb).max(0.01);
@@ -881,11 +900,12 @@ pub fn spawn(
         })),
         NotShadowCaster,
     ));
-    // Rich golden-hour directional sunlight casting dramatic sculpted shadows across terrain & units.
+    // 3-Point Cinematic Lighting Rig:
+    // 1. Warm golden-hour key sunlight casting razor-sharp 4096 cascaded shadows
     let golden_dir = Vec3::new(-0.56, -0.56, -0.61).normalize();
     commands.spawn((
         DirectionalLight {
-            illuminance: 16_800.0,
+            illuminance: 16_200.0,
             color: sun_col,
             shadow_maps_enabled: true,
             ..default()
@@ -894,20 +914,31 @@ pub fn spawn(
         shadow_reach(400.0),
         Transform::default().looking_to(golden_dir, Vec3::Y),
     ));
-    // Cool twilight-azure sky fill opposite the sun: lifts cast shadows into lush slate-blue.
+    // 2. Cool azure sky hemisphere fill shining DOWN from the opposite sky quadrant:
+    // lifts cast shadows out of pitch black into lush atmospheric sapphire twilight!
     let [kr, kg, kb] = style.sky;
     commands.spawn((
         DirectionalLight {
-            illuminance: 4_800.0,
+            illuminance: 6_800.0,
             color: Color::srgb(
-                (kr * 0.75 + 0.2).clamp(0.0, 1.0),
-                (kg * 0.8 + 0.25).clamp(0.0, 1.0),
-                (kb * 0.9 + 0.35).clamp(0.0, 1.0),
+                (kr * 0.60 + 0.28).clamp(0.0, 1.0),
+                (kg * 0.72 + 0.38).clamp(0.0, 1.0),
+                (kb * 0.90 + 0.50).clamp(0.0, 1.0),
             ),
             shadow_maps_enabled: false,
             ..default()
         },
-        Transform::default().looking_to(Vec3::new(0.45, 0.42, 0.78), Vec3::Y),
+        Transform::default().looking_to(Vec3::new(0.55, -0.68, 0.52).normalize(), Vec3::Y),
+    ));
+    // 3. Subtle warm cross-rim accent light to catch metallic clearcoat armor bevels & cliff ridges
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 2_400.0,
+            color: Color::srgb(1.0, 0.88, 0.72),
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        Transform::default().looking_to(Vec3::new(0.68, -0.34, -0.64).normalize(), Vec3::Y),
     ));
     commands.insert_resource(bevy::light::DirectionalLightShadowMap { size: 4096 });
 }

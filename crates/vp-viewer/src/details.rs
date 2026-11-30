@@ -85,13 +85,19 @@ struct DetailAssets {
     scorch_mats: [Handle<StandardMaterial>; 2],
     nuke_scorch_mat: Handle<StandardMaterial>,
     dome_mesh: Handle<Mesh>,
+    ring_wave_mesh: Handle<Mesh>,
     pylon_base_mesh: Handle<Mesh>,
-    pylon_tower_mesh: Handle<Mesh>,
-    pylon_spire_mesh: Handle<Mesh>,
+    pylon_collar_mesh: Handle<Mesh>,
+    pylon_strut_mesh: Handle<Mesh>,
+    pylon_crystal_mesh: Handle<Mesh>,
+    pylon_beam_mesh: Handle<Mesh>,
     pylon_ring_mesh: Handle<Mesh>,
+    pylon_ring_inner_mesh: Handle<Mesh>,
     pylon_metal_mat: Handle<StandardMaterial>,
     /// [neutral, cyan, amber] glowing pylon materials.
     pylon_glow_mats: [Handle<StandardMaterial>; 3],
+    /// [neutral, cyan, amber] translucent sky-beacon beam materials.
+    pylon_beam_mats: [Handle<StandardMaterial>; 3],
 }
 
 fn setup_assets(
@@ -124,34 +130,68 @@ fn setup_assets(
     ];
     let nuke_scorch_mat = make_scorch(&mut mats, "generated/textures/effects/nuke_scorch.png", 0.9);
     let dome_mesh = meshes.add(Sphere::new(1.0).mesh().uv(32, 16));
-    let pylon_base_mesh = meshes.add(Cylinder::new(4.6, 1.8));
-    let pylon_tower_mesh = meshes.add(Cylinder::new(1.05, 16.5));
-    let pylon_spire_mesh = meshes.add(Cylinder::new(0.45, 22.0));
-    // Bevy Torus::new(inner_radius, outer_radius) -> sleek thin hovering halo ring.
-    let pylon_ring_mesh = meshes.add(Torus::new(3.1, 3.55));
+    let ring_wave_mesh = meshes.add(Torus::new(0.86, 1.0).mesh().minor_resolution(10).major_resolution(42));
+    // Monumental Sci-Fi Orbital Relay Obelisk meshes for Uplinks!
+    let pylon_base_mesh = meshes.add(Cylinder::new(6.2, 2.0));
+    let pylon_collar_mesh = meshes.add(Cylinder::new(3.8, 3.6));
+    let pylon_strut_mesh = meshes.add(Cuboid::new(1.15, 16.5, 1.85));
+    let pylon_crystal_mesh = meshes.add(Sphere::new(2.3).mesh().ico(0).unwrap());
+    let pylon_beam_mesh = meshes.add(Cylinder::new(0.95, 72.0));
+    let pylon_ring_mesh = meshes.add(Torus::new(4.2, 4.75));
+    let pylon_ring_inner_mesh = meshes.add(Torus::new(2.8, 3.25));
     let pylon_metal_mat = mats.add(StandardMaterial {
-        base_color: Color::srgb(0.20, 0.24, 0.30),
-        metallic: 0.78,
-        perceptual_roughness: 0.30,
+        base_color: Color::srgb(0.22, 0.26, 0.34),
+        metallic: 0.85,
+        perceptual_roughness: 0.24,
+        clearcoat: 0.65,
+        clearcoat_perceptual_roughness: 0.14,
         ..default()
     });
     let glow_mat = |mats: &mut Assets<StandardMaterial>, c: Color, e: LinearRgba| {
         mats.add(StandardMaterial {
             base_color: c,
             emissive: e,
-            metallic: 0.15,
-            perceptual_roughness: 0.25,
+            metallic: 0.25,
+            perceptual_roughness: 0.18,
+            clearcoat: 0.8,
             ..default()
         })
     };
     let pylon_glow_mats = [
         glow_mat(
             &mut mats,
-            Color::srgb(0.65, 0.78, 0.92),
-            LinearRgba::rgb(0.75, 1.0, 1.35),
+            Color::srgb(0.75, 0.86, 0.98),
+            LinearRgba::rgb(1.4, 1.9, 2.6),
         ),
-        glow_mat(&mut mats, TEAM[0], team_linear(0, 2.4)),
-        glow_mat(&mut mats, TEAM[1], team_linear(1, 2.4)),
+        glow_mat(&mut mats, TEAM[0], team_linear(0, 4.2)),
+        glow_mat(&mut mats, TEAM[1], team_linear(1, 4.2)),
+    ];
+    let beam_mat = |mats: &mut Assets<StandardMaterial>, c: Color, e: LinearRgba| {
+        mats.add(StandardMaterial {
+            base_color: c,
+            emissive: e,
+            alpha_mode: AlphaMode::Add,
+            unlit: true,
+            cull_mode: None,
+            ..default()
+        })
+    };
+    let pylon_beam_mats = [
+        beam_mat(
+            &mut mats,
+            Color::srgba(0.55, 0.72, 0.95, 0.08),
+            LinearRgba::rgb(0.18, 0.28, 0.42),
+        ),
+        beam_mat(
+            &mut mats,
+            Color::srgba(0.15, 0.88, 1.0, 0.26),
+            team_linear(0, 1.5),
+        ),
+        beam_mat(
+            &mut mats,
+            Color::srgba(1.0, 0.65, 0.14, 0.26),
+            team_linear(1, 1.5),
+        ),
     ];
 
     commands.insert_resource(DetailAssets {
@@ -159,12 +199,17 @@ fn setup_assets(
         scorch_mats,
         nuke_scorch_mat,
         dome_mesh,
+        ring_wave_mesh,
         pylon_base_mesh,
-        pylon_tower_mesh,
-        pylon_spire_mesh,
+        pylon_collar_mesh,
+        pylon_strut_mesh,
+        pylon_crystal_mesh,
+        pylon_beam_mesh,
         pylon_ring_mesh,
+        pylon_ring_inner_mesh,
         pylon_metal_mat,
         pylon_glow_mats,
+        pylon_beam_mats,
     });
 
     // Pre-spawn reusable pooled dynamic point lights for nearby explosions & weld beams.
@@ -408,8 +453,31 @@ fn sync_shockwaves(
                 mat: mat.clone(),
             },
             Mesh3d(detail.dome_mesh.clone()),
-            MeshMaterial3d(mat),
+            MeshMaterial3d(mat.clone()),
             Transform::from_translation(pos).with_scale(Vec3::splat(1.0)),
+            NotShadowCaster,
+        ));
+        // Paired razor-sharp horizontal ground plasma shockwave ring!
+        let ring_mat = mats.add(StandardMaterial {
+            base_color: Color::linear_rgba(color.red, color.green, color.blue, 0.55),
+            emissive: LinearRgba::rgb(color.red * 4.8, color.green * 4.8, color.blue * 4.8),
+            unlit: true,
+            alpha_mode: AlphaMode::Add,
+            cull_mode: None,
+            double_sided: true,
+            ..default()
+        });
+        commands.spawn((
+            ShockwaveDome {
+                age: 0.0,
+                life: life * 0.88,
+                max_radius: max_radius * 1.45,
+                color,
+                mat: ring_mat.clone(),
+            },
+            Mesh3d(detail.ring_wave_mesh.clone()),
+            MeshMaterial3d(ring_mat),
+            Transform::from_translation(pos + Vec3::Y * 1.6).with_scale(Vec3::new(1.0, 0.35, 1.0)),
             NotShadowCaster,
         ));
     }
@@ -462,13 +530,20 @@ fn sync_fx_lights(
     }
 }
 
-// ---- 3D glowing Uplink pylons ----------------------------------------------
+// ---- 3D monumental Uplink Orbital Relay Obelisks ---------------------------
 
 #[derive(Component)]
 struct UplinkSpire(usize);
 
 #[derive(Component)]
-struct UplinkRing(usize);
+struct UplinkBeam(usize);
+
+#[derive(Component)]
+struct UplinkRing {
+    idx: usize,
+    speed: f32,
+    bob_base_y: f32,
+}
 
 #[derive(Resource, Default)]
 struct UplinkVisuals {
@@ -482,7 +557,11 @@ fn sync_uplinks(
     pb: Res<Playback>,
     detail: Res<DetailAssets>,
     mut vis: ResMut<UplinkVisuals>,
-    mut spires: Query<(&UplinkSpire, &mut MeshMaterial3d<StandardMaterial>)>,
+    mut spires: Query<(&UplinkSpire, &mut Transform, &mut MeshMaterial3d<StandardMaterial>)>,
+    mut beams: Query<
+        (&UplinkBeam, &mut MeshMaterial3d<StandardMaterial>),
+        (Without<UplinkSpire>, Without<UplinkRing>),
+    >,
     mut rings: Query<
         (&UplinkRing, &mut Transform, &mut MeshMaterial3d<StandardMaterial>),
         Without<UplinkSpire>,
@@ -501,39 +580,77 @@ fn sync_uplinks(
                 on_surface(c, 0.0)
             };
             let rot = stand(base, Vec3::ZERO);
-            // Grounded metallic plinth
+            // Stepped heavy octagonal dark-titanium foundation plinth + inner reactor collar
             commands.spawn((
                 Mesh3d(detail.pylon_base_mesh.clone()),
                 MeshMaterial3d(detail.pylon_metal_mat.clone()),
-                Transform::from_translation(base + up * 0.9).with_rotation(rot),
+                Transform::from_translation(base + up * 1.0).with_rotation(rot),
             ));
-            // Metallic structural mast
             commands.spawn((
-                Mesh3d(detail.pylon_tower_mesh.clone()),
+                Mesh3d(detail.pylon_collar_mesh.clone()),
                 MeshMaterial3d(detail.pylon_metal_mat.clone()),
-                Transform::from_translation(base + up * 9.5).with_rotation(rot),
+                Transform::from_translation(base + up * 2.8).with_rotation(rot),
             ));
-            // Glowing vertical energy core
+            // 4 dramatic angled armored stabilizer buttress pylons leaning toward the energy core!
+            for k in 0..4 {
+                let a = k as f32 * std::f32::consts::FRAC_PI_2 + std::f32::consts::FRAC_PI_4;
+                let dir = Vec3::new(a.cos(), 0.0, a.sin());
+                let strut_rot = Quat::from_rotation_y(-a + std::f32::consts::FRAC_PI_2)
+                    * Quat::from_rotation_x(-0.22);
+                commands.spawn((
+                    Mesh3d(detail.pylon_strut_mesh.clone()),
+                    MeshMaterial3d(detail.pylon_metal_mat.clone()),
+                    Transform::from_translation(base + dir * 3.8 + up * 9.0)
+                        .with_rotation(strut_rot),
+                ));
+            }
+            // Levitating glowing faceted energy crystal core!
             commands.spawn((
                 UplinkSpire(idx),
-                Mesh3d(detail.pylon_spire_mesh.clone()),
+                Mesh3d(detail.pylon_crystal_mesh.clone()),
                 MeshMaterial3d(detail.pylon_glow_mats[0].clone()),
-                Transform::from_translation(base + up * 12.2).with_rotation(rot),
+                Transform::from_translation(base + up * 16.5)
+                    .with_scale(Vec3::new(1.0, 1.9, 1.0)),
                 NotShadowCaster,
             ));
-            // Tilted rotating holographic crown ring
+            // Dual counter-rotating gyroscopic holographic orbital rings!
             commands.spawn((
-                UplinkRing(idx),
+                UplinkRing {
+                    idx,
+                    speed: 1.35,
+                    bob_base_y: base.y + 16.5,
+                },
                 Mesh3d(detail.pylon_ring_mesh.clone()),
                 MeshMaterial3d(detail.pylon_glow_mats[0].clone()),
-                Transform::from_translation(base + up * 20.5)
-                    .with_rotation(rot * Quat::from_rotation_x(0.32)),
+                Transform::from_translation(base + up * 16.5)
+                    .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.0, 0.35, 0.20)),
+                NotShadowCaster,
+            ));
+            commands.spawn((
+                UplinkRing {
+                    idx,
+                    speed: -2.10,
+                    bob_base_y: base.y + 16.5,
+                },
+                Mesh3d(detail.pylon_ring_inner_mesh.clone()),
+                MeshMaterial3d(detail.pylon_glow_mats[0].clone()),
+                Transform::from_translation(base + up * 16.5)
+                    .with_rotation(Quat::from_euler(EulerRot::YXZ, 0.7, -0.48, 0.32)),
+                NotShadowCaster,
+            ));
+            // Tall translucent additive orbital sky-beacon column
+            commands.spawn((
+                UplinkBeam(idx),
+                Mesh3d(detail.pylon_beam_mesh.clone()),
+                MeshMaterial3d(detail.pylon_beam_mats[0].clone()),
+                Transform::from_translation(base + up * 42.0),
                 NotShadowCaster,
             ));
         }
     }
 
     let dt = time.delta_secs();
+    let t = time.elapsed_secs();
     for (idx, u) in world.uplinks.iter().enumerate() {
         let state = match u.owner {
             None => 0,
@@ -544,20 +661,33 @@ fn sync_uplinks(
                 *slot = state;
             }
             let mat = detail.pylon_glow_mats[state].clone();
-            for (s, mut m) in &mut spires {
+            let bmat = detail.pylon_beam_mats[state].clone();
+            for (s, _, mut m) in &mut spires {
                 if s.0 == idx {
                     m.0 = mat.clone();
                 }
             }
+            for (b, mut m) in &mut beams {
+                if b.0 == idx {
+                    m.0 = bmat.clone();
+                }
+            }
             for (r, _, mut m) in &mut rings {
-                if r.0 == idx {
+                if r.idx == idx {
                     m.0 = mat.clone();
                 }
             }
         }
     }
-    for (_, mut tf, _) in &mut rings {
-        tf.rotate_local_y(dt * 1.2);
+    for (s, mut tf, _) in &mut spires {
+        tf.rotate_y(dt * 1.15);
+        let phase = s.0 as f32 * 1.3;
+        tf.translation.y += (t * 2.2 + phase).sin() * dt * 0.6;
+    }
+    for (r, mut tf, _) in &mut rings {
+        tf.rotate_local_y(dt * r.speed);
+        tf.rotate_local_z(dt * r.speed * 0.22);
+        tf.translation.y = r.bob_base_y + (t * 1.9 + r.idx as f32).sin() * 0.45;
     }
 }
 

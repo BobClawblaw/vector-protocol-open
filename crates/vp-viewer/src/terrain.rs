@@ -85,6 +85,26 @@ fn sym(p: Vec3, scale: f32, octaves: u32, salt: u32) -> f32 {
     ((fbm(p, scale, octaves, salt) + fbm(mirror(p), scale, octaves, salt)) * 0.7).clamp(-1.0, 1.0)
 }
 
+/// Ridged multifractal noise in [0, 1] for razor-sharp alpine mountain spines and spur ridges.
+fn ridged_fbm(p: Vec3, scale: f32, octaves: u32, salt: u32) -> f32 {
+    let (mut sum, mut amp, mut norm, mut weight, mut q) = (0.0f32, 1.0f32, 0.0f32, 1.0f32, p / scale);
+    for o in 0..octaves {
+        let mut n = 1.0 - vnoise(q, salt + o * 137).abs();
+        n = n * n * weight;
+        weight = (n * 1.8).clamp(0.25, 1.0);
+        sum += n * amp;
+        norm += amp;
+        amp *= 0.48;
+        q *= 2.08;
+    }
+    (sum / norm.max(1e-4)).clamp(0.0, 1.0)
+}
+
+/// Mirror-symmetric ridged multifractal in [0, 1].
+fn sym_ridged(p: Vec3, scale: f32, octaves: u32, salt: u32) -> f32 {
+    0.5 * (ridged_fbm(p, scale, octaves, salt) + ridged_fbm(mirror(p), scale, octaves, salt))
+}
+
 /// A noise value in [0, 1] for spec `noise_range` bands.
 pub fn band(p: Vec3, salt: u32) -> f32 {
     (0.5 + 0.5 * sym(p, 140.0, 3, salt)).clamp(0.0, 1.0)
@@ -157,21 +177,81 @@ pub fn relief(p: Vec3) -> f32 {
     RELIEF * h.clamp(-1.0, 1.0) * fade * (0.2 + 0.8 * base)
 }
 
-/// How high aircraft must lift above their cruising height at `p` to clear
-/// the drawn rock massifs.
-pub fn flight_floor(p: Vec3) -> f32 {
-    let (Some(s), Some(tops)) = (SHAPE.get(), ROCK_TOPS.get()) else {
-        return 0.0;
-    };
+/// Monumental 3D sculpted multi-spur alpine mountain ranges rising smoothly out of
+/// the heightfield wherever `Terrain::Cliff` massifs sit on the map.
+pub fn mountain_height(p: Vec3) -> f32 {
+    let Some(s) = SHAPE.get() else { return 0.0 };
     let q = Vec3::new(p.x, 0.0, p.z);
-    s.rocks
-        .iter()
-        .zip(tops)
-        .map(|((c, r), top)| {
-            let t = q.distance(Vec3::new(c.x, 0.0, c.z)) / r;
-            top * 1.1 * (1.0 - smooth(0.3, 1.6, t))
-        })
-        .fold(0.0, f32::max)
+    // Domain-warp XZ coordinates with mirror-symmetric fBm for organic radiating spurs
+    let warp = Vec3::new(
+        sym(q, 48.0, 3, 411) * 11.5,
+        0.0,
+        sym(q, 48.0, 3, 613) * 11.5,
+    );
+    let qw = q + warp;
+
+    let mut mask = 0.0f32;
+    let mut peak_h = 0.0f32;
+    for &(c, r) in &s.rocks {
+        // Quick bounding reject before evaluating 3 asymmetric mountain spurs
+        let d0 = q.distance(Vec3::new(c.x, 0.0, c.z));
+        if d0 > r * 1.95 + 16.0 {
+            continue;
+        }
+        // Deterministic mirror-symmetric orientation angle from |c.x|, |c.z|
+        let ang = hash3(c.x.abs().round() as i32, 0, c.z.abs().round() as i32, 733)
+            * std::f32::consts::PI;
+        // Mirror rotation preserves half-turn symmetry: negate offset for x > 0 half
+        let sgn = if c.x < 0.0 { 1.0 } else { -1.0 };
+        let dir = Vec3::new(ang.cos() * sgn, 0.0, ang.sin() * sgn);
+        let perp = Vec3::new(-dir.z, 0.0, dir.x);
+
+        let base_h = (16.0 + r * 0.46).clamp(19.0, 36.0);
+        // 3 overlapping asymmetric ridge peaks form a true alpine massif (zero round cones!)
+        let spurs: [(Vec3, f32, f32); 3] = [
+            (Vec3::new(c.x, 0.0, c.z) + dir * (r * 0.16), r * 1.28, base_h),
+            (Vec3::new(c.x, 0.0, c.z) - dir * (r * 0.36) + perp * (r * 0.22), r * 0.96, base_h * 0.74),
+            (Vec3::new(c.x, 0.0, c.z) + dir * (r * 0.08) - perp * (r * 0.40), r * 0.86, base_h * 0.62),
+        ];
+        for (sc, sr, sh) in spurs {
+            let d = qw.distance(sc);
+            if d < sr {
+                let t = (d / sr).clamp(0.0, 1.0);
+                // Natural broad-shouldered alpine profile: wide talus foot + sculpted crest
+                let env = (1.0 - t * t * (3.0 - 2.0 * t)).powf(1.35);
+                let h = sh * env;
+                // Smooth-max welds spurs & nearby cliffs into continuous mountain ranges
+                let k = 6.5;
+                let diff = (peak_h - h).abs();
+                let blend = (k - diff).max(0.0) / k;
+                peak_h = peak_h.max(h) + blend * blend * k * 0.25;
+                mask = mask.max(env);
+            }
+        }
+    }
+    if peak_h <= 0.05 {
+        return 0.0;
+    }
+
+    // Multi-octave ridged multifractal spines + glacial erosion gullies (zero artificial stripes!)
+    let ridge_macro = sym_ridged(qw, 42.0, 4, 821);
+    let ridge_mid = sym_ridged(qw, 19.0, 3, 947);
+    let crag = 0.50 + 0.54 * ridge_macro + 0.18 * ridge_mid;
+    // Soft natural alpine erosion carve on flanks without sine-wave zebra grooves
+    let raw = peak_h * crag;
+    raw * smooth(0.0, 0.12, mask)
+}
+
+/// Combined sculpted land height (rolling hills + 3D mountains) for fog drape and air floor.
+pub fn surface_height(p: Vec3) -> f32 {
+    relief(p) + mountain_height(p)
+}
+
+/// How high aircraft must lift above their cruising height at `p` to clear
+/// the drawn 3D mountain peaks.
+pub fn flight_floor(p: Vec3) -> f32 {
+    let mh = mountain_height(p);
+    if mh > 1.0 { mh + 12.0 } else { 0.0 }
 }
 
 /// How tall each rock massif (in `Shape::rocks` order) is drawn.

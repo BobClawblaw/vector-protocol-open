@@ -895,6 +895,9 @@ pub struct Effects {
     trails: Vec<Particle>,
     /// Live projectile ribbon trails populated each frame by `fire::fly`.
     pub ribbons: Vec<Ribbon>,
+    /// Live volumetric HDR energy beams (nano-lathe construction, factory gantry,
+    /// repair & reclaim arcs): `(from, to, linear_rgb, width)`.
+    pub beams: Vec<(Vec3, Vec3, [f32; 3], f32)>,
     tick: u32,
     rng: Option<Rng>,
 }
@@ -1016,6 +1019,34 @@ impl Effects {
             axis: (Vec3::ZERO, Vec3::Y),
             owed: 0.0,
         });
+    }
+
+    /// Emit rising charcoal-ember battle smoke from burning damaged units and wrecks.
+    pub fn dark_smoke(&mut self, pos: Vec3, scale: f32) {
+        if self.trails.len() >= 3200 {
+            return;
+        }
+        let seed = pos.x * 5.3 + pos.z * 8.1 + self.trails.len() as f32 * 2.7;
+        let drift = Vec3::new((seed * 1.7).sin() * 1.4, 3.6 + (seed * 0.9).cos().abs() * 2.0, (seed * 1.3).cos() * 1.4);
+        self.trails.push(Particle {
+            pos,
+            vel: drift,
+            age: 0.0,
+            life: 1.9,
+            size: Vec2::splat(1.8 * scale),
+            rot: seed % std::f32::consts::TAU,
+            spin: 0.55,
+            cell: 0,
+            axis: (Vec3::new(0.0, 1.0, 0.0), Vec3::Y),
+            owed: 0.0,
+        });
+    }
+
+    /// Push a volumetric additive HDR energy beam (rendered with glowing sheath + white-hot core).
+    pub fn push_beam(&mut self, from: Vec3, to: Vec3, rgb: [f32; 3], width: f32) {
+        if self.beams.len() < 256 {
+            self.beams.push((from, to, rgb, width));
+        }
     }
 
     pub fn push_flash(&mut self, pos: Vec3, color: Color, intensity: f32, range: f32, life: f32) {
@@ -1705,7 +1736,14 @@ fn draw(
             }
             let l = (p.age / p.life).clamp(0.0, 1.0);
             let is_missile = p.axis.0.x > 0.5;
-            let (tex, blend, r, col) = if is_missile {
+            let is_dark_smoke = p.axis.0.y > 0.5;
+            let (tex, blend, r, col) = if is_dark_smoke {
+                let rad = p.size.x * (0.65 + 2.3 * l);
+                let a = (1.0 - l).powf(1.35) * 0.48 * (l * 5.0).min(1.0);
+                let ember = (1.0 - l * 4.5).max(0.0);
+                let c = [0.12 + ember * 0.95, 0.11 + ember * 0.32, 0.12 + ember * 0.06, a];
+                (smoke_tex.clone(), Blend::Alpha, rad, c)
+            } else if is_missile {
                 let rad = p.size.x * (0.55 + 1.85 * l);
                 let a = (1.0 - l).powf(1.2) * 0.55;
                 let warm = (1.0 - l * 3.5).max(0.0);
@@ -1828,6 +1866,63 @@ fn draw(
                     }
                 }
             }
+        }
+    }
+
+    // Draw volumetric HDR additive plasma beams (nano-lathe construction, factory gantry, repair/reclaim)
+    if !fx.beams.is_empty() {
+        let beam_uv = [
+            Vec2::new(0.0, 0.5),
+            Vec2::new(1.0, 0.5),
+            Vec2::new(1.0, 0.5),
+            Vec2::new(0.0, 0.5),
+        ];
+        let dot_uv = [
+            Vec2::new(0.0, 1.0),
+            Vec2::new(1.0, 1.0),
+            Vec2::new(1.0, 0.0),
+            Vec2::new(0.0, 0.0),
+        ];
+        for &(p0, p1, rgb, width) in &fx.beams {
+            let span = p1 - p0;
+            if span.length_squared() < 1e-4 {
+                continue;
+            }
+            let mid = (p0 + p1) * 0.5;
+            let d2 = eye.distance_squared(mid);
+            if d2 > 1400.0 * 1400.0 {
+                continue;
+            }
+            let dir = span.normalize();
+            let to_eye = (eye - mid).normalize_or_zero();
+            let side = dir.cross(to_eye).try_normalize().unwrap_or(right);
+            let hw = side * width;
+            let cw = side * (width * 0.34);
+            let ga = groups.entry((softdot.clone(), Blend::Add)).or_default();
+            // Wide glowing outer plasma sheath
+            ga.quads.push((
+                d2,
+                [p0 - hw, p0 + hw, p1 + hw, p1 - hw],
+                beam_uv,
+                [rgb[0] * 1.9, rgb[1] * 1.9, rgb[2] * 1.9, 0.65],
+            ));
+            // Blazing white-hot inner plasma filament
+            ga.quads.push((
+                d2,
+                [p0 - cw, p0 + cw, p1 + cw, p1 - cw],
+                beam_uv,
+                [2.6 + rgb[0] * 0.8, 2.6 + rgb[1] * 0.8, 2.6 + rgb[2] * 0.8, 0.94],
+            ));
+            // Luminous welding flare halo right at the impact/nozzle tip
+            let tip_r = width * 2.4;
+            let a = right * tip_r;
+            let b = up * tip_r;
+            ga.quads.push((
+                eye.distance_squared(p1),
+                [p1 - a - b, p1 + a - b, p1 + a + b, p1 - a + b],
+                dot_uv,
+                [rgb[0] * 2.2 + 0.8, rgb[1] * 2.2 + 0.8, rgb[2] * 2.2 + 0.8, 0.88],
+            ));
         }
     }
 

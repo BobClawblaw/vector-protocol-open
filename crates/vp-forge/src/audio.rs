@@ -1,19 +1,100 @@
-//! 100% original procedural DSP 48 kHz stereo PCM16 WAV synthesizer for Vector Protocol.
+//! Cinema-grade 100% original procedural 48 kHz stereo DSP sound synthesizer for Vector Protocol.
 //!
-//! Generates all 39 spatial SFX clips used by `vp-viewer/src/audio.rs` from pure
-//! oscillators, filtered noise, FM sweeps, and smooth envelopes (zero third-party audio).
+//! Generates all 39 spatial SFX WAVs from scratch using state-variable resonant filters,
+//! FM/subtractive multi-layer transient shaping, shrapnel Foley bursts, harmonic glass pads,
+//! tube saturation, and multi-tap open-field stereo reverberation (zero third-party audio).
 
 use std::f32::consts::TAU;
 use std::path::Path;
 
 const SR: u32 = 48_000;
+const SR_F: f32 = 48_000.0;
 
 struct Rng(u64);
 impl Rng {
     fn next_f32(&mut self) -> f32 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let u = ((self.0 >> 40) as u32) as f32 / (1u32 << 24) as f32;
         u * 2.0 - 1.0
+    }
+    fn next_u01(&mut self) -> f32 {
+        self.next_f32() * 0.5 + 0.5
+    }
+}
+
+/// 2-pole Chamberlin State-Variable Resonant Filter (LP, BP, HP simultaneously).
+#[derive(Default)]
+struct Svf {
+    low: f32,
+    band: f32,
+}
+
+impl Svf {
+    fn step(&mut self, input: f32, cutoff_hz: f32, q: f32) -> (f32, f32, f32) {
+        let f = (2.0 * (std::f32::consts::PI * (cutoff_hz.clamp(25.0, 16_000.0) / SR_F)).sin())
+            .min(0.95);
+        let damp = (1.0 / q.max(0.55)).min(1.8);
+        let high = input - self.low - damp * self.band;
+        self.band += f * high;
+        self.low += f * self.band;
+        (self.low, self.band, high)
+    }
+}
+
+fn sat(x: f32, drive: f32) -> f32 {
+    (x * drive).tanh() / drive.tanh().max(0.1)
+}
+
+/// Apply authentic open-air battlefield stereo early-reflections & valley reverb tail.
+fn apply_field_reverb(buf: &mut [f32], wet: f32, decay: f32) {
+    if wet <= 0.001 {
+        return;
+    }
+    let frames = buf.len() / 2;
+    let mut rev = vec![0.0f32; buf.len()];
+    // Asymmetric stereo early-reflection taps (in milliseconds) for wide cinematic space
+    const TAPS_L: &[(f32, f32)] = &[
+        (17.0, 0.42),
+        (37.0, 0.34),
+        (67.0, 0.28),
+        (109.0, 0.22),
+        (163.0, 0.16),
+        (239.0, 0.11),
+        (331.0, 0.07),
+    ];
+    const TAPS_R: &[(f32, f32)] = &[
+        (23.0, 0.42),
+        (43.0, 0.34),
+        (79.0, 0.27),
+        (127.0, 0.21),
+        (181.0, 0.15),
+        (257.0, 0.10),
+        (353.0, 0.06),
+    ];
+    for &(ms, g) in TAPS_L {
+        let d = (ms * 0.001 * SR_F) as usize;
+        let atten = g * decay;
+        for i in d..frames {
+            rev[i * 2] += buf[(i - d) * 2] * atten;
+        }
+    }
+    for &(ms, g) in TAPS_R {
+        let d = (ms * 0.001 * SR_F) as usize;
+        let atten = g * decay;
+        for i in d..frames {
+            rev[i * 2 + 1] += buf[(i - d) * 2 + 1] * atten;
+        }
+    }
+    // Air-absorption low-pass on the reverb tail so echoes feel distant & natural
+    let (mut lp_l, mut lp_r) = (0.0f32, 0.0f32);
+    for i in 0..frames {
+        lp_l += (rev[i * 2] - lp_l) * 0.14;
+        lp_r += (rev[i * 2 + 1] - lp_r) * 0.14;
+        buf[i * 2] = (buf[i * 2] + lp_l * wet).clamp(-0.98, 0.98);
+        buf[i * 2 + 1] = (buf[i * 2 + 1] + lp_r * wet).clamp(-0.98, 0.98);
     }
 }
 
@@ -44,153 +125,466 @@ fn write_wav(path: &Path, stereo: &[f32]) -> Result<(), String> {
     std::fs::write(path, out).map_err(|e| format!("write {}: {e}", path.display()))
 }
 
-fn synth_sweep(dur: f32, f0: f32, f1: f32, noise_mix: f32, gain: f32, seed: u64) -> Vec<f32> {
-    let n = (dur * SR as f32) as usize;
+/// 3-layer sci-fi plasma / laser bolt: capacitor snap + resonant FM harmonic drop + air sear.
+fn synth_laser(dur: f32, f_hi: f32, f_lo: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
     let mut buf = vec![0.0f32; n * 2];
     let mut rng = Rng(seed);
-    let mut phase_l = 0.0f32;
-    let mut phase_r = 0.25f32;
-    let mut lp_l = 0.0f32;
-    let mut lp_r = 0.0f32;
+    let (mut ph_l, mut ph_r, mut fm_ph) = (0.0f32, 0.15f32, 0.0f32);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
     for i in 0..n {
-        let t = i as f32 / n.max(1) as f32;
-        let freq = f0 * (f1 / f0).powf(t);
-        let env = (t / 0.015).min(1.0) * (1.0 - t).powf(1.8);
-        phase_l += TAU * freq / SR as f32;
-        phase_r += TAU * (freq * 1.006) / SR as f32;
-        let nl = rng.next_f32();
-        let nr = rng.next_f32();
-        lp_l += (nl - lp_l) * 0.18;
-        lp_r += (nr - lp_r) * 0.18;
-        let sl = (phase_l.sin() * (1.0 - noise_mix) + lp_l * noise_mix) * env * gain;
-        let sr = (phase_r.sin() * (1.0 - noise_mix) + lp_r * noise_mix) * env * gain;
-        buf[i * 2] = sl;
-        buf[i * 2 + 1] = sr;
-    }
-    buf
-}
-
-fn synth_boom(dur: f32, f_sub: f32, cutoff: f32, gain: f32, seed: u64) -> Vec<f32> {
-    let n = (dur * SR as f32) as usize;
-    let mut buf = vec![0.0f32; n * 2];
-    let mut rng = Rng(seed);
-    let mut phase = 0.0f32;
-    let mut lp_l = 0.0f32;
-    let mut lp_r = 0.0f32;
-    for i in 0..n {
-        let t = i as f32 / n.max(1) as f32;
-        let freq = f_sub * (1.0 - 0.65 * t).max(0.25);
-        phase += TAU * freq / SR as f32;
-        let env = (t / 0.008).min(1.0) * (1.0 - t).powf(2.2);
-        let alpha = (cutoff * (1.0 - 0.7 * t)).clamp(0.01, 0.5);
-        lp_l += (rng.next_f32() - lp_l) * alpha;
-        lp_r += (rng.next_f32() - lp_r) * alpha;
-        let sub = phase.sin() * (1.0 - t).powf(1.5) * 0.65;
-        buf[i * 2] = ((sub + lp_l * 1.1) * env * gain).tanh();
-        buf[i * 2 + 1] = ((sub + lp_r * 1.1) * env * gain).tanh();
-    }
-    buf
-}
-
-fn synth_chime(dur: f32, freqs: &[f32], gain: f32) -> Vec<f32> {
-    let n = (dur * SR as f32) as usize;
-    let mut buf = vec![0.0f32; n * 2];
-    for i in 0..n {
-        let t = i as f32 / SR as f32;
+        let t = i as f32 / SR_F;
         let u = i as f32 / n.max(1) as f32;
-        let env = (u / 0.02).min(1.0) * (1.0 - u).powf(1.7);
-        let mut l = 0.0f32;
-        let mut r = 0.0f32;
+        // 1. Razor-sharp 7ms capacitor snap chirp
+        let snap_env = (-t * 280.0).exp();
+        let snap = (TAU * (4200.0 * (-t * 140.0).exp() + 480.0) * t).sin() * snap_env * 0.65;
+        // 2. Punchy FM plasma core sweeping steeply downward
+        let freq = f_lo + (f_hi - f_lo) * (-t * 22.0).exp();
+        ph_l += TAU * freq / SR_F;
+        ph_r += TAU * (freq * 1.008) / SR_F;
+        fm_ph += TAU * (freq * 2.41) / SR_F;
+        let fm_idx = 2.4 * (1.0 - u).powf(1.6);
+        let core_l = (ph_l + fm_ph.sin() * fm_idx).sin() + 0.35 * (ph_l * 2.0).sin();
+        let core_r = (ph_r + fm_ph.sin() * fm_idx).sin() + 0.35 * (ph_r * 2.0).sin();
+        // 3. Ionized air sizzle bandpass noise
+        let (_, sear_l, _) = fl.step(rng.next_f32(), 2800.0 * (1.0 - u * 0.5), 1.8);
+        let (_, sear_r, _) = fr.step(rng.next_f32(), 2900.0 * (1.0 - u * 0.5), 1.8);
+        let env = (t / 0.0025).min(1.0) * (1.0 - u).powf(2.1);
+        buf[i * 2] = sat((snap + core_l * 0.62 + sear_l * 0.38) * env, 1.55) * gain;
+        buf[i * 2 + 1] = sat((snap + core_r * 0.62 + sear_r * 0.38) * env, 1.55) * gain;
+    }
+    apply_field_reverb(&mut buf, 0.24, 0.55);
+    buf
+}
+
+/// Metallic armor plasma impact: resonant inharmonic ricochet ping + sear crackle.
+fn synth_laser_hit(dur: f32, pitch: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let mut rng = Rng(seed);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let u = i as f32 / n.max(1) as f32;
+        let ping_env = (-t * 48.0).exp();
+        let p1 = (TAU * pitch * t).sin();
+        let p2 = (TAU * pitch * 1.618 * t).sin() * 0.6;
+        let p3 = (TAU * pitch * 2.74 * t).sin() * 0.35;
+        let (_, crack_l, _) = fl.step(rng.next_f32(), 3200.0 - u * 1800.0, 2.2);
+        let (_, crack_r, _) = fr.step(rng.next_f32(), 3400.0 - u * 1800.0, 2.2);
+        let env = (t / 0.0015).min(1.0) * (1.0 - u).powf(1.8);
+        buf[i * 2] = sat(((p1 + p2 + p3) * 0.38 * ping_env + crack_l * 0.72) * env, 1.8) * gain;
+        buf[i * 2 + 1] = sat(((p1 + p2 * 0.9 + p3) * 0.38 * ping_env + crack_r * 0.72) * env, 1.8) * gain;
+    }
+    buf
+}
+
+/// Crisp kinetic autocannon / machinegun round: mechanical bolt clack + mid-punch + muzzle snap.
+fn synth_autocannon(dur: f32, base_f: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let mut rng = Rng(seed);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
+    let mut ph = 0.0f32;
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let u = i as f32 / n.max(1) as f32;
+        let f = base_f * (-t * 36.0).exp() + 58.0;
+        ph += TAU * f / SR_F;
+        let thump = ph.sin() * (-t * 32.0).exp() * 0.75;
+        let clack = (TAU * 1950.0 * t).sin() * (-t * 220.0).exp() * 0.45;
+        let (_, crack_l, _) = fl.step(rng.next_f32(), 2200.0 * (-t * 14.0).exp() + 420.0, 1.1);
+        let (_, crack_r, _) = fr.step(rng.next_f32(), 2300.0 * (-t * 14.0).exp() + 420.0, 1.1);
+        let env = (t / 0.0012).min(1.0) * (1.0 - u).powf(1.7);
+        buf[i * 2] = sat((thump + clack + crack_l * 1.15) * env, 2.2) * gain;
+        buf[i * 2 + 1] = sat((thump + clack + crack_r * 1.15) * env, 2.2) * gain;
+    }
+    apply_field_reverb(&mut buf, 0.20, 0.48);
+    buf
+}
+
+/// Monumental heavy tank cannon / siege artillery blast:
+/// breech crack + chest-thumping sub punch + barrel resonance + wide valley echo!
+fn synth_cannon(dur: f32, sub_hi: f32, sub_lo: f32, reverb_wet: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let mut rng = Rng(seed);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
+    let mut ph = 0.0f32;
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let u = i as f32 / n.max(1) as f32;
+        // 1. Supersonic 6ms muzzle crack transient
+        let crack = rng.next_f32() * (-t * 190.0).exp() * 1.35;
+        // 2. Deep exponential sub-bass punch
+        let f = sub_lo + (sub_hi - sub_lo) * (-t * 15.0).exp();
+        ph += TAU * f / SR_F;
+        let sub = ph.sin() * (-t * 6.5).exp() * 0.92;
+        // 3. Brief armored barrel metallic ring
+        let ring = ((TAU * 315.0 * t).sin() + 0.5 * (TAU * 488.0 * t).sin()) * (-t * 42.0).exp() * 0.22;
+        // 4. Sweeping low-passed pressure blast wave
+        let cut = 1800.0 * (-t * 9.5).exp() + 140.0;
+        let (lp_l, _, _) = fl.step(rng.next_f32(), cut, 0.95);
+        let (lp_r, _, _) = fr.step(rng.next_f32(), cut * 1.03, 0.95);
+        let blast_env = (t / 0.002).min(1.0) * (1.0 - u).powf(2.0);
+        let l = sat(crack + sub + ring + lp_l * 1.65 * blast_env, 2.35) * gain;
+        let r = sat(crack + sub + ring + lp_r * 1.65 * blast_env, 2.35) * gain;
+        buf[i * 2] = l;
+        buf[i * 2 + 1] = r;
+    }
+    apply_field_reverb(&mut buf, reverb_wet, 0.78);
+    buf
+}
+
+/// Pressurized missile ignition: launch-tube THWUMP blooming into sweeping rocket-flame WHOOSH!
+fn synth_missile(dur: f32, pitch_scale: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let mut rng = Rng(seed);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
+    let mut ph = 0.0f32;
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let u = i as f32 / n.max(1) as f32;
+        // Tube pop thump in first 35ms
+        let f_pop = (170.0 * (-t * 28.0).exp() + 55.0) * pitch_scale;
+        ph += TAU * f_pop / SR_F;
+        let thwump = ph.sin() * (-t * 26.0).exp() * 0.62;
+        // Sweeping resonant jet thruster flame roar
+        let sweep = (650.0 + 2300.0 * (u * std::f32::consts::PI).sin()) * pitch_scale;
+        let (_, bp_l, hp_l) = fl.step(rng.next_f32(), sweep, 1.45);
+        let (_, bp_r, hp_r) = fr.step(rng.next_f32(), sweep * 1.05, 1.45);
+        let flame_env = (t / 0.025).min(1.0) * (1.0 - u).powf(1.35);
+        let sizzle = (hp_l * 0.22 + bp_l * 1.15) * flame_env;
+        let sizzle_r = (hp_r * 0.22 + bp_r * 1.15) * flame_env;
+        buf[i * 2] = sat(thwump + sizzle, 1.65) * gain;
+        buf[i * 2 + 1] = sat(thwump + sizzle_r, 1.65) * gain;
+    }
+    apply_field_reverb(&mut buf, 0.26, 0.62);
+    buf
+}
+
+/// Stereo Doppler shell flyby whistle.
+fn synth_whiz(dur: f32, f_hi: f32, f_lo: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let mut rng = Rng(seed);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
+    for i in 0..n {
+        let u = i as f32 / n.max(1) as f32;
+        let freq = f_hi * (f_lo / f_hi).powf(u);
+        let env = (u * std::f32::consts::PI).sin().powf(1.3);
+        let (_, b_l, _) = fl.step(rng.next_f32(), freq, 3.8);
+        let (_, b_r, _) = fr.step(rng.next_f32(), freq * 1.02, 3.8);
+        // Smooth L->R pan sweep across stereo field
+        let pan_l = (1.0 - u * 0.65).sqrt();
+        let pan_r = (0.35 + u * 0.65).sqrt();
+        buf[i * 2] = b_l * env * pan_l * gain;
+        buf[i * 2 + 1] = b_r * env * pan_r * gain;
+    }
+    buf
+}
+
+#[derive(Clone, Copy)]
+enum BlastStyle {
+    Standard,
+    BotMetal,
+    AirCrash,
+    NavalSplash,
+}
+
+/// 4-layer theatrical battlefield explosion:
+/// shockwave crack + deep sub drop + roaring fireball + metallic shrapnel Foley + valley reverb!
+fn synth_explosion(dur: f32, sub_f: f32, style: BlastStyle, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let mut rng = Rng(seed);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
+    let (mut sl, mut sr) = (Svf::default(), Svf::default());
+    let mut ph = 0.0f32;
+    let mut whine_ph = 0.0f32;
+
+    // Pre-schedule 6..11 crisp random metallic shrapnel / debris bursts after detonation
+    let num_debris = match style {
+        BlastStyle::BotMetal => 9,
+        BlastStyle::Standard => 7,
+        BlastStyle::AirCrash => 10,
+        BlastStyle::NavalSplash => 4,
+    };
+    let mut debris: Vec<(f32, f32, f32, f32)> = Vec::new();
+    for _ in 0..num_debris {
+        let t0 = 0.03 + rng.next_u01() * (dur * 0.55);
+        let f_res = 900.0 + rng.next_u01() * 2800.0;
+        let pan = rng.next_f32();
+        let amp = 0.14 + rng.next_u01() * 0.24;
+        debris.push((t0, f_res, pan, amp));
+    }
+
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let u = i as f32 / n.max(1) as f32;
+        // 1. Blinding initial shockwave crack
+        let crack = rng.next_f32() * (-t * 165.0).exp() * 1.4;
+        // 2. Massive chest-rattling sub-bass pressure drop
+        let f_sub = (sub_f * (-t * 6.5).exp() + 26.0).max(24.0);
+        ph += TAU * f_sub / SR_F;
+        let sub = ph.sin() * (-t * 3.8).exp() * 0.96;
+        // 3. Roaring saturated fireball rumble (cutoff sweeps from 2.4k -> 110 Hz)
+        let cut = 2400.0 * (-t * 5.8).exp() + 115.0;
+        let (lp_l, _, _) = fl.step(rng.next_f32(), cut, 0.9);
+        let (lp_r, _, _) = fr.step(rng.next_f32(), cut * 1.04, 0.9);
+        let fire_env = (t / 0.004).min(1.0) * (1.0 - u).powf(1.85);
+        let mut l = crack + sub + lp_l * 1.75 * fire_env;
+        let mut r = crack + sub + lp_r * 1.75 * fire_env;
+
+        // 4. Class-specific signature Foley layers!
+        match style {
+            BlastStyle::BotMetal => {
+                // Crisp servo electric-arc short + armor crunch
+                let zap = (TAU * (1800.0 * (-t * 18.0).exp() + 320.0) * t).sin() * (-t * 28.0).exp() * 0.35;
+                l += zap;
+                r -= zap * 0.8;
+            }
+            BlastStyle::AirCrash => {
+                // Descending jet turbine scream into fiery hull breakup
+                let wf = 1150.0 * (-t * 4.5).exp() + 140.0;
+                whine_ph += TAU * wf / SR_F;
+                let w = whine_ph.sin() * (-t * 5.2).exp() * 0.28;
+                l += w;
+                r += w * 0.9;
+            }
+            BlastStyle::NavalSplash => {
+                // Heavy rushing water-column plume splash (0.08s .. dur)
+                let sp_env = ((t - 0.05).max(0.0) / 0.08).min(1.0) * (1.0 - u).powf(1.3);
+                let (_, bp_l, _) = sl.step(rng.next_f32(), 950.0 + 600.0 * (1.0 - u), 0.75);
+                let (_, bp_r, _) = sr.step(rng.next_f32(), 1020.0 + 600.0 * (1.0 - u), 0.75);
+                l += bp_l * sp_env * 0.95;
+                r += bp_r * sp_env * 0.95;
+            }
+            BlastStyle::Standard => {}
+        }
+
+        // 5. Shrapnel & debris micro-impacts across stereo field
+        for &(t0, f_res, pan, amp) in &debris {
+            let dt = t - t0;
+            if dt >= 0.0 && dt < 0.06 {
+                let d_env = (-dt * 85.0).exp();
+                let ping = ((TAU * f_res * dt).sin() * 0.55 + rng.next_f32() * 0.45) * d_env * amp;
+                l += ping * ((1.0 - pan) * 0.5).sqrt();
+                r += ping * ((1.0 + pan) * 0.5).sqrt();
+            }
+        }
+
+        buf[i * 2] = sat(l, 2.15) * gain;
+        buf[i * 2 + 1] = sat(r, 2.15) * gain;
+    }
+    apply_field_reverb(&mut buf, 0.44, 0.85);
+    buf
+}
+
+/// Iconic Hollywood seismic detonation for Commander Death & Strategic Nukes:
+/// 45ms vacuum implosion suck -> earth-shattering bass drop -> roaring plasma storm -> valley thunder!
+fn synth_seismic_cataclysm(dur: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let mut rng = Rng(seed);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
+    let mut ph = 0.0f32;
+    let mut sub2_ph = 0.0f32;
+    let drop_t = 0.055f32;
+
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        if t < drop_t {
+            // Brief vacuum-implosion reverse-suck building right before detonation!
+            let k = t / drop_t;
+            let f = 140.0 + 780.0 * k * k;
+            ph += TAU * f / SR_F;
+            let suck = (ph.sin() * 0.4 + rng.next_f32() * 0.35) * k * k * 0.48;
+            buf[i * 2] = suck * gain;
+            buf[i * 2 + 1] = suck * gain;
+            continue;
+        }
+        let dt = t - drop_t;
+        let u = (dt / (dur - drop_t).max(0.1)).clamp(0.0, 1.0);
+        // Blinding detonation crack + tectonic sub-harmonic drop (86 -> 22 Hz)
+        let crack = rng.next_f32() * (-dt * 95.0).exp() * 1.6;
+        let f1 = 22.0 + 68.0 * (-dt * 3.8).exp();
+        let f2 = 44.0 + 130.0 * (-dt * 5.2).exp();
+        ph += TAU * f1 / SR_F;
+        sub2_ph += TAU * f2 / SR_F;
+        let sub = (ph.sin() * 0.85 + sub2_ph.sin() * 0.45) * (-dt * 1.45).exp();
+        // Roaring multi-octave fireball & shockwave rumble
+        let cut = 3200.0 * (-dt * 2.8).exp() + 95.0;
+        let (lp_l, _, _) = fl.step(rng.next_f32(), cut, 0.85);
+        let (lp_r, _, _) = fr.step(rng.next_f32(), cut * 1.05, 0.85);
+        let env = (dt / 0.003).min(1.0) * (1.0 - u).powf(1.55);
+        // Secondary cascading plasma crackles
+        let sec = if dt > 0.18 && dt < 1.1 {
+            let p = ((dt * 11.0).sin() > 0.85) as u32 as f32;
+            rng.next_f32() * p * 0.32 * (1.0 - u)
+        } else {
+            0.0
+        };
+        buf[i * 2] = sat(crack + sub + (lp_l * 1.85 + sec) * env, 2.3) * gain;
+        buf[i * 2 + 1] = sat(crack + sub + (lp_r * 1.85 - sec * 0.8) * env, 2.3) * gain;
+    }
+    apply_field_reverb(&mut buf, 0.62, 0.92);
+    buf
+}
+
+/// Weighty mechanical walker footstep: hydraulic servo tick + earth thud + gravel crunch.
+fn synth_mech_step(dur: f32, pitch: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let mut rng = Rng(seed);
+    let mut fl = Svf::default();
+    let mut ph = 0.0f32;
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let u = i as f32 / n.max(1) as f32;
+        let f = pitch * (-t * 28.0).exp() + 34.0;
+        ph += TAU * f / SR_F;
+        let thud = ph.sin() * (-t * 24.0).exp() * 0.85;
+        let servo = (TAU * (460.0 - 180.0 * u) * t).sin() * (-t * 55.0).exp() * 0.14;
+        let (_, crunch, _) = fl.step(rng.next_f32(), 1100.0, 0.9);
+        let crunch_env = (t / 0.005).min(1.0) * (-t * 30.0).exp();
+        let s = sat(thud + servo + crunch * crunch_env * 0.42, 1.4) * gain;
+        buf[i * 2] = s;
+        buf[i * 2 + 1] = s * 0.96;
+    }
+    buf
+}
+
+/// Futuristic shimmering sci-fi glass/FM build completion chord (warm & refined, zero dry beep).
+fn synth_scifi_chord(dur: f32, freqs: &[f32], gain: f32) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let u = i as f32 / n.max(1) as f32;
+        let env = (t / 0.012).min(1.0) * (1.0 - u).powf(2.0);
+        let bell = (-t * 14.0).exp();
+        let (mut l, mut r) = (0.0f32, 0.0f32);
         for (k, &f) in freqs.iter().enumerate() {
-            let detune = 1.0 + (k as f32 * 0.003);
-            l += (TAU * f * t).sin();
-            r += (TAU * f * detune * t).sin();
+            let det = 1.0 + (k as f32 + 1.0) * 0.0035;
+            let fm = (TAU * f * 2.0 * t).sin() * 0.45 * bell;
+            l += (TAU * f * t + fm).sin() + 0.18 * (TAU * f * 2.0 * t).sin() * bell;
+            r += (TAU * f * det * t + fm).sin() + 0.18 * (TAU * f * 2.0 * det * t).sin() * bell;
         }
         let scale = env * gain / freqs.len().max(1) as f32;
         buf[i * 2] = l * scale;
         buf[i * 2 + 1] = r * scale;
     }
+    apply_field_reverb(&mut buf, 0.36, 0.72);
     buf
 }
 
-/// Ultra-subtle airy high-passed texture loop (ZERO low-frequency sine drone hum!).
-fn synth_airy_loop(dur: f32, hp_alpha: f32, shimmer_f: f32, shimmer_mix: f32, gain: f32, seed: u64) -> Vec<f32> {
-    let n = (dur * SR as f32) as usize;
+/// Crisp electric nano-lathe welding crackle loop (high-passed >500 Hz, ZERO low hum!).
+fn synth_weld_crackle_loop(dur: f32, spark_rate: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
     let mut buf = vec![0.0f32; n * 2];
     let mut rng = Rng(seed);
-    let mut lp_l = 0.0f32;
-    let mut lp_r = 0.0f32;
-    let mut bp_l = 0.0f32;
-    let mut bp_r = 0.0f32;
-    let cycles = (shimmer_f * dur).round().max(1.0);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
     for i in 0..n {
         let u = i as f32 / n as f32;
         let nl = rng.next_f32();
         let nr = rng.next_f32();
-        // High-pass out all bass/hum below ~350 Hz, then smooth top hiss
-        lp_l += (nl - lp_l) * hp_alpha;
-        lp_r += (nr - lp_r) * hp_alpha;
-        let hp_l = nl - lp_l;
-        let hp_r = nr - lp_r;
-        bp_l += (hp_l - bp_l) * 0.16;
-        bp_r += (hp_r - bp_r) * 0.16;
-        let shimmer = (TAU * cycles * u).sin() * 0.5 * shimmer_mix;
-        let mod_amp = 0.80 + 0.20 * (TAU * 2.0 * u).sin();
-        buf[i * 2] = (bp_l * (1.0 - shimmer_mix) + shimmer) * mod_amp * gain;
-        buf[i * 2 + 1] = (bp_r * (1.0 - shimmer_mix) + shimmer) * mod_amp * gain;
+        let (_, bp_l, hp_l) = fl.step(nl, 2400.0 + 900.0 * (TAU * 3.0 * u).sin(), 1.6);
+        let (_, bp_r, hp_r) = fr.step(nr, 2600.0 + 900.0 * (TAU * 3.0 * u + 1.1).sin(), 1.6);
+        // Tiny crisp electric arc micro-pops
+        let pop_l = if rng.next_u01() > (1.0 - spark_rate) { rng.next_f32() * 1.4 } else { 0.0 };
+        let pop_r = if rng.next_u01() > (1.0 - spark_rate) { rng.next_f32() * 1.4 } else { 0.0 };
+        let mod_a = 0.72 + 0.28 * (TAU * 2.0 * u).sin();
+        buf[i * 2] = (bp_l * 0.45 + hp_l * 0.22 + pop_l * 0.35) * mod_a * gain;
+        buf[i * 2 + 1] = (bp_r * 0.45 + hp_r * 0.22 + pop_r * 0.35) * mod_a * gain;
     }
-    let xf = 1024.min(n / 4);
+    crossfade_loop(&mut buf);
+    buf
+}
+
+/// High-passed airy mechanical/turbine texture loop (ZERO bass drone hum!).
+fn synth_airy_loop(dur: f32, center_hz: f32, q: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let mut rng = Rng(seed);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
+    for i in 0..n {
+        let u = i as f32 / n as f32;
+        let (_, bp_l, _) = fl.step(rng.next_f32(), center_hz * (0.92 + 0.16 * (TAU * 2.0 * u).sin()), q);
+        let (_, bp_r, _) = fr.step(rng.next_f32(), center_hz * (0.94 + 0.14 * (TAU * 2.0 * u + 0.8).sin()), q);
+        buf[i * 2] = bp_l * gain;
+        buf[i * 2 + 1] = bp_r * gain;
+    }
+    crossfade_loop(&mut buf);
+    buf
+}
+
+fn crossfade_loop(buf: &mut [f32]) {
+    let n = buf.len() / 2;
+    let xf = 1536.min(n / 4);
     for i in 0..xf {
         let w = i as f32 / xf as f32;
         let j = n - xf + i;
         buf[i * 2] = buf[i * 2] * w + buf[j * 2] * (1.0 - w);
         buf[i * 2 + 1] = buf[i * 2 + 1] * w + buf[j * 2 + 1] * (1.0 - w);
     }
-    buf
 }
 
 pub fn generate_all(out_dir: &Path) -> Result<usize, String> {
     let dir = out_dir.join("audio/sfx");
     let clips: Vec<(&str, Vec<f32>)> = vec![
-        ("laser_01", synth_sweep(0.16, 1380.0, 320.0, 0.10, 0.42, 1)),
-        ("laser_02", synth_sweep(0.18, 1520.0, 290.0, 0.12, 0.42, 2)),
-        ("laser_03", synth_sweep(0.15, 1240.0, 360.0, 0.08, 0.40, 3)),
-        ("laser_hit_01", synth_sweep(0.11, 780.0, 180.0, 0.45, 0.35, 4)),
-        ("laser_hit_02", synth_sweep(0.12, 860.0, 160.0, 0.48, 0.35, 5)),
-        ("laser_hit_03", synth_sweep(0.10, 720.0, 200.0, 0.42, 0.34, 6)),
-        ("cannon_01", synth_boom(0.32, 145.0, 0.16, 0.65, 7)),
-        ("cannon_02", synth_boom(0.35, 132.0, 0.15, 0.65, 8)),
-        ("cannon_03", synth_boom(0.30, 158.0, 0.18, 0.62, 9)),
-        ("gun_01", synth_boom(0.10, 260.0, 0.35, 0.40, 10)),
-        ("gun_02", synth_boom(0.11, 240.0, 0.32, 0.40, 11)),
-        ("artillery_01", synth_boom(0.55, 95.0, 0.12, 0.78, 12)),
-        ("artillery_02", synth_boom(0.58, 88.0, 0.11, 0.78, 13)),
-        ("missile_01", synth_sweep(0.38, 420.0, 960.0, 0.68, 0.48, 14)),
-        ("missile_02", synth_sweep(0.42, 380.0, 1040.0, 0.70, 0.48, 15)),
-        ("shell_whiz_01", synth_sweep(0.24, 920.0, 380.0, 0.62, 0.30, 16)),
-        ("shell_whiz_02", synth_sweep(0.26, 860.0, 340.0, 0.64, 0.30, 17)),
-        ("explosion_01", synth_boom(0.70, 72.0, 0.14, 0.85, 18)),
-        ("explosion_02", synth_boom(0.75, 65.0, 0.13, 0.85, 19)),
-        ("explosion_03", synth_boom(0.65, 78.0, 0.16, 0.82, 20)),
-        ("bot_death_01", synth_boom(0.28, 160.0, 0.24, 0.52, 21)),
-        ("bot_death_02", synth_boom(0.30, 145.0, 0.22, 0.52, 22)),
-        ("air_crash_01", synth_boom(0.52, 98.0, 0.20, 0.68, 23)),
-        ("air_crash_02", synth_boom(0.56, 92.0, 0.18, 0.68, 24)),
-        ("naval_death_01", synth_boom(0.85, 58.0, 0.10, 0.82, 25)),
-        ("naval_death_02", synth_boom(0.90, 54.0, 0.09, 0.82, 26)),
-        ("commander_death", synth_boom(1.85, 44.0, 0.09, 0.95, 27)),
-        ("nuke_boom", synth_boom(2.40, 38.0, 0.08, 0.98, 28)),
-        ("cmd_step_01", synth_boom(0.14, 82.0, 0.09, 0.36, 29)),
-        ("cmd_step_02", synth_boom(0.15, 76.0, 0.09, 0.36, 30)),
-        ("cmd_step_03", synth_boom(0.13, 88.0, 0.10, 0.34, 31)),
-        ("built_unit", synth_chime(0.26, &[523.25, 659.25, 783.99], 0.34)),
-        ("built_metal", synth_chime(0.32, &[392.0, 587.33, 783.99], 0.36)),
-        ("built_energy", synth_chime(0.30, &[440.0, 659.25, 880.0], 0.34)),
-        ("built_air", synth_chime(0.28, &[587.33, 880.0, 1174.66], 0.34)),
-        ("build_beam", synth_airy_loop(1.2, 0.08, 1240.0, 0.08, 0.08, 32)),
-        ("factory_build", synth_airy_loop(1.4, 0.06, 880.0, 0.04, 0.06, 33)),
-        ("move_tank", synth_airy_loop(1.5, 0.05, 520.0, 0.0, 0.05, 34)),
-        ("move_air", synth_airy_loop(1.3, 0.12, 960.0, 0.02, 0.06, 35)),
+        // Sci-fi plasma / laser fire
+        ("laser_01", synth_laser(0.22, 1680.0, 220.0, 0.56, 1)),
+        ("laser_02", synth_laser(0.24, 1840.0, 195.0, 0.56, 2)),
+        ("laser_03", synth_laser(0.20, 1520.0, 245.0, 0.54, 3)),
+        // Metallic plasma ricochet hits
+        ("laser_hit_01", synth_laser_hit(0.16, 1320.0, 0.44, 4)),
+        ("laser_hit_02", synth_laser_hit(0.18, 1510.0, 0.44, 5)),
+        ("laser_hit_03", synth_laser_hit(0.15, 1180.0, 0.42, 6)),
+        // Heavy tank cannons with punch & valley echo
+        ("cannon_01", synth_cannon(0.62, 148.0, 36.0, 0.42, 0.84, 7)),
+        ("cannon_02", synth_cannon(0.66, 134.0, 33.0, 0.44, 0.84, 8)),
+        ("cannon_03", synth_cannon(0.58, 162.0, 38.0, 0.40, 0.82, 9)),
+        // Snappy kinetic autocannons
+        ("gun_01", synth_autocannon(0.15, 240.0, 0.54, 10)),
+        ("gun_02", synth_autocannon(0.16, 215.0, 0.54, 11)),
+        // Thunderous siege artillery howitzers
+        ("artillery_01", synth_cannon(1.05, 108.0, 27.0, 0.58, 0.92, 12)),
+        ("artillery_02", synth_cannon(1.12, 98.0, 25.0, 0.60, 0.92, 13)),
+        // Pressurized missile launches (thwump + rocket whoosh)
+        ("missile_01", synth_missile(0.52, 1.00, 0.64, 14)),
+        ("missile_02", synth_missile(0.56, 0.92, 0.64, 15)),
+        // Stereo Doppler shell flybys
+        ("shell_whiz_01", synth_whiz(0.32, 1480.0, 380.0, 0.36, 16)),
+        ("shell_whiz_02", synth_whiz(0.35, 1320.0, 340.0, 0.36, 17)),
+        // Theatrical multi-layer explosions with shrapnel & reverb
+        ("explosion_01", synth_explosion(1.05, 86.0, BlastStyle::Standard, 0.92, 18)),
+        ("explosion_02", synth_explosion(1.15, 76.0, BlastStyle::Standard, 0.92, 19)),
+        ("explosion_03", synth_explosion(0.95, 94.0, BlastStyle::Standard, 0.90, 20)),
+        ("bot_death_01", synth_explosion(0.46, 135.0, BlastStyle::BotMetal, 0.68, 21)),
+        ("bot_death_02", synth_explosion(0.50, 122.0, BlastStyle::BotMetal, 0.68, 22)),
+        ("air_crash_01", synth_explosion(0.82, 92.0, BlastStyle::AirCrash, 0.80, 23)),
+        ("air_crash_02", synth_explosion(0.88, 84.0, BlastStyle::AirCrash, 0.80, 24)),
+        ("naval_death_01", synth_explosion(1.25, 64.0, BlastStyle::NavalSplash, 0.90, 25)),
+        ("naval_death_02", synth_explosion(1.32, 58.0, BlastStyle::NavalSplash, 0.90, 26)),
+        // Spine-tingling Hollywood seismic Commander & Nuclear detonations!
+        ("commander_death", synth_seismic_cataclysm(2.65, 0.98, 27)),
+        ("nuke_boom", synth_seismic_cataclysm(3.20, 0.98, 28)),
+        // Weighty hydraulic walker footsteps
+        ("cmd_step_01", synth_mech_step(0.18, 92.0, 0.44, 29)),
+        ("cmd_step_02", synth_mech_step(0.19, 84.0, 0.44, 30)),
+        ("cmd_step_03", synth_mech_step(0.17, 98.0, 0.42, 31)),
+        // Shimmering sci-fi glass confirmation chords
+        ("built_unit", synth_scifi_chord(0.36, &[523.25, 659.25, 783.99, 1174.66], 0.34)),
+        ("built_metal", synth_scifi_chord(0.42, &[392.00, 587.33, 783.99, 987.77], 0.36)),
+        ("built_energy", synth_scifi_chord(0.40, &[440.00, 659.25, 880.00, 1318.51], 0.34)),
+        ("built_air", synth_scifi_chord(0.38, &[587.33, 880.00, 1174.66, 1760.00], 0.34)),
+        // Crisp high-passed ambient Foley loops (ZERO bass hum!)
+        ("build_beam", synth_weld_crackle_loop(1.4, 0.0035, 0.11, 32)),
+        ("factory_build", synth_weld_crackle_loop(1.6, 0.0018, 0.075, 33)),
+        ("move_tank", synth_airy_loop(1.5, 580.0, 1.2, 0.055, 34)),
+        ("move_air", synth_airy_loop(1.4, 1450.0, 1.1, 0.075, 35)),
     ];
     let count = clips.len();
     for (name, data) in clips {

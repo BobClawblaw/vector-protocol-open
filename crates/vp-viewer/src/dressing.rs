@@ -125,6 +125,7 @@ impl Decals {
 #[derive(Component)]
 pub struct CrushableTree {
     pub base_rot: Quat,
+    pub base_scale: Vec3,
     pub crushed_at: Option<u32>,
     pub fall_axis: Vec3,
     pub fall_t: f32,
@@ -162,7 +163,7 @@ pub fn crush_trees(
                 t.crushed_at = None;
                 t.fall_t = 0.0;
                 tf.rotation = t.base_rot;
-                tf.scale = Vec3::ONE;
+                tf.scale = t.base_scale;
                 *vis = Visibility::Inherited;
             }
         }
@@ -209,7 +210,7 @@ pub fn crush_trees(
             let s = t.fall_t * t.fall_t;
             let angle = s * 1.45;
             tf.rotation = Quat::from_axis_angle(t.fall_axis, angle) * t.base_rot;
-            tf.scale = Vec3::splat((1.0 - s * 0.85).max(0.05));
+            tf.scale = t.base_scale * (1.0 - s * 0.85).max(0.05);
             if t.fall_t >= 1.0 {
                 *vis = Visibility::Hidden;
             }
@@ -257,20 +258,9 @@ pub fn spawn(
         })),
     ));
 
-    // The rock massifs, as the biomes' own mountains, plateaus and cliffs.
-    for (c, _r, look) in crate::terrain::rocks(style) {
-        let Some(look) = look else { continue };
-        let (_, e, nn) = frame(c);
-        let facing = e * look.yaw.cos() + nn * look.yaw.sin();
-        let at = on_surface(c, -1.5);
-        commands.spawn((
-            WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(look.model))),
-            Transform::from_translation(at)
-                .with_rotation(stand(at, facing))
-                .with_scale(Vec3::splat(look.scale)),
-            Visibility::default(),
-        ));
-    }
+    // Mountains are now sculpted directly into the high-resolution 3D heightfield
+    // (`terrain::mountain_height`), so zero faceted low-poly rock props are placed on top.
+    let _ = crate::terrain::rocks(style);
 
     // Each biome's features, in clusters where it dominates and the noise
     // falls in the feature's band.
@@ -281,7 +271,7 @@ pub fn spawn(
         q.x.abs() < HALF_X - 18.0
             && q.z.abs() < HALF_Z - 18.0
             && ground.edge(q, Terrain::Water) > 10.0
-            && ground.edge(q, Terrain::Cliff) > 6.0
+            && ground.edge(q, Terrain::Cliff) > 16.0
             && starts.iter().all(|s| s.distance(q) > BASE_CLEAR)
             && spots.iter().all(|s| s.distance(q) > 24.0)
             && uplinks.iter().all(|u| u.distance(q) > 36.0)
@@ -316,20 +306,29 @@ pub fn spawn(
             }
             let yaw = hash(i, salt + 2) * std::f32::consts::TAU;
             let facing = e * yaw.cos() + nn * yaw.sin();
+            // Natural organic grove height/width variation & subtle wind lean
+            let s_xz = 0.74 + hash(i, salt + 41) * 0.62;
+            let s_y = s_xz * (0.88 + hash(i, salt + 43) * 0.32);
+            let scale = Vec3::new(s_xz, s_y, s_xz);
+            let lean_x = (hash(i, salt + 47) - 0.5) * 0.12;
+            let lean_z = (hash(i, salt + 53) - 0.5) * 0.12;
             for (p, dir) in [(q, facing), (mirror(q), mirror(facing))] {
-                let at = on_surface(p, 0.0);
-                let rot = stand(at, dir);
+                let at = on_surface(p, -0.2);
+                let rot = stand(at, dir) * Quat::from_euler(EulerRot::XYZ, lean_x, 0.0, lean_z);
                 let mut ec = commands.spawn((
                     WorldAssetRoot(
                         assets.load(GltfAssetLabel::Scene(0).from_asset(f.model.clone())),
                     ),
-                    Transform::from_translation(at).with_rotation(rot),
+                    Transform::from_translation(at)
+                        .with_rotation(rot)
+                        .with_scale(scale),
                     Visibility::default(),
                 ));
                 if is_tree {
                     let ent = ec.id();
                     ec.insert(CrushableTree {
                         base_rot: rot,
+                        base_scale: scale,
                         crushed_at: None,
                         fall_axis: Vec3::X,
                         fall_t: 0.0,

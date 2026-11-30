@@ -26,11 +26,11 @@ use vp_sim::sim::Order;
 pub const SAMPLE_RATE: u32 = 48_000;
 
 /// Camera zoom distance where local ground audio begins fading out.
-const ZOOM_FULL: f32 = 440.0;
+const ZOOM_FULL: f32 = 520.0;
 /// Camera zoom distance past which full-map strategic view is silent.
-const ZOOM_SILENT: f32 = 820.0;
+const ZOOM_SILENT: f32 = 980.0;
 /// Radius on the ground around `rig.focus` where local sounds are audible.
-const LOCAL_RADIUS: f32 = 440.0;
+const LOCAL_RADIUS: f32 = 480.0;
 
 #[derive(Clone)]
 struct Clip {
@@ -97,24 +97,42 @@ impl OfflineAudio {
         let Some(clip) = self.clips.get(name) else {
             return;
         };
+        let dist = pos.distance(rig.focus);
         let pan = ((pos - rig.focus).dot(rig.right) / (rig.distance * 0.65).max(40.0))
             .clamp(-1.0, 1.0);
+        // Subtle organic pitch variation (+-8%) so rapid weapon bursts never sound robotic!
+        let h = self.events_mixed.wrapping_mul(2654435761) ^ (self.frame as u32).wrapping_mul(374761393);
+        let pitch = 0.92 + ((h >> 16) as f32 / 65535.0) * 0.16;
+        // Distance-based warm air absorption: distant battles carry rich muffled low-mid thunder
+        let air_alpha = (1.0 - (dist / (LOCAL_RADIUS * 1.15)).clamp(0.0, 0.80)).clamp(0.18, 1.0);
+
         // Equal-power stereo panning with punchy broadcast level (soft-limited on export).
-        let boost = gain * 2.1;
+        let boost = gain * 2.25;
         let l_gain = boost * ((1.0 - pan) * 0.5).sqrt();
         let r_gain = boost * ((1.0 + pan) * 0.5).sqrt();
         let start_frame = self.frame * self.samples_per_frame;
-        let clip_frames = clip.len() / 2;
-        let needed = (start_frame + clip_frames) * 2;
+        let src_frames = clip.len() / 2;
+        let out_frames = ((src_frames as f32) / pitch).floor() as usize;
+        if out_frames == 0 {
+            return;
+        }
+        let needed = (start_frame + out_frames) * 2;
         if self.buf.len() < needed {
             self.buf.resize(needed, 0.0);
         }
         let base = start_frame * 2;
-        for i in 0..clip_frames {
-            let l = clip[i * 2];
-            let r = clip[i * 2 + 1];
-            self.buf[base + i * 2] += l * l_gain;
-            self.buf[base + i * 2 + 1] += r * r_gain;
+        let (mut lp_l, mut lp_r) = (0.0f32, 0.0f32);
+        for i in 0..out_frames {
+            let fpos = i as f32 * pitch;
+            let i0 = (fpos as usize).min(src_frames - 1);
+            let i1 = (i0 + 1).min(src_frames - 1);
+            let frac = fpos - i0 as f32;
+            let raw_l = clip[i0 * 2] + (clip[i1 * 2] - clip[i0 * 2]) * frac;
+            let raw_r = clip[i0 * 2 + 1] + (clip[i1 * 2 + 1] - clip[i0 * 2 + 1]) * frac;
+            lp_l += (raw_l - lp_l) * air_alpha;
+            lp_r += (raw_r - lp_r) * air_alpha;
+            self.buf[base + i * 2] += lp_l * l_gain;
+            self.buf[base + i * 2 + 1] += lp_r * r_gain;
         }
         self.events_mixed += 1;
     }

@@ -98,7 +98,7 @@ pub fn spawn(
             let x = (i as f32 / CELLS_X as f32 * 2.0 - 1.0) * hx;
             let p = Vec3::new(x, 0.0, z);
             pts.push(Vec2::new(x, z));
-            pos.push([x, crate::terrain::relief(p) + 2.4, z]);
+            pos.push([x, crate::terrain::surface_height(p) + 2.6, z]);
             norm.push([0.0, 1.0, 0.0]);
         }
     }
