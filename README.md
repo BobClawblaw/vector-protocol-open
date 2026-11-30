@@ -89,7 +89,7 @@ Verify endpoints and run a match or a paired mirrored Bench v2 series:
 ## Benchmark Report & GitHub Pages
 
 - **Live GitHub Pages Dashboard:** https://bobclawblaw.github.io/vector-protocol-open/
-- **Full 20-Game Scientific Report:** [`docs/SCIENTIFIC_REPORT_20G.md`](docs/SCIENTIFIC_REPORT_20G.md)
+- **Full Reported Results (20 Games):** [`docs/RESULTS_QWEN38_VS_ORNITH.md`](docs/RESULTS_QWEN38_VS_ORNITH.md)
 - **Bench v2 Methodology:** [`docs/BENCHMARK_V2.md`](docs/BENCHMARK_V2.md)
 
 ## License

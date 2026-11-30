@@ -1,4 +1,4 @@
-# Vector Protocol Bench v2: 20-Game Scientific Report (Ornith-1.5-122B vs Qwen38-27B)
+# Vector Protocol Bench v2: Reported Results (20 Games) (Ornith-1.5-122B vs Qwen38-27B)
 
 ## 1. Executive Summary & Statistical Headline
 
@@ -87,7 +87,7 @@
 | 210 | earth | A | qwen38 | ornith | **ornith** | commander | 06:45 | 12,200/41,300 | 3/7 | 80.4 |
 | 210 | earth | B | ornith | qwen38 | **qwen38** | commander | 08:59 | 30,160/33,225 | 7/1 | 101.1 |
 
-## 7. Scientific Analysis & Engineering Recommendations
+## 7. Matchup Analysis & Engineering Notes
 
 1. **Size Does Not Guarantee RTS Dominance:** Despite having 4.5x fewer parameters, Qwen38-27B defeated Ornith-1.5-122B **14-6** (70.0% win rate, 5-4-1 in paired seeds, **1569.7 vs 1430.3 Bradley-Terry Elo**, +139.4 Elo gap) with zero seat bias (Cyan 12 vs Amber 8, p = 0.5034).
 2. **Turn-1 T2 Tech Discipline Beat Raw Metal Scaling:** Qwen38 queued its first T2 Advanced Factory at **2.0s** on average (completing its first factory at **77.2s** vs Ornith's **127.9s**, and queuing 2.60 vs 1.90 T2 factories/game). Even though Ornith scaled to a higher peak metal economy (**116.2 vs 95.6 M/s**) and higher APM (**28.5 vs 22.9**), Qwen38's earlier T2 heavy armor and sniper timing consistently snowballed mid-map engagements.
