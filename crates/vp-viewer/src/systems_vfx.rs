@@ -492,11 +492,12 @@ fn draw_systems_vfx(
         };
         let team_col = Color::srgb(team_rgb[0], team_rgb[1], team_rgb[2]);
 
-        // 3a. Emit rising dark smoke & glowing embers from heavily damaged (<45% HP) burning units!
-        if !pb.paused && e.hp < def.health * vp_sim::Fixed::from_f64(0.45) && ((world.tick + e.id * 7) % 5 == 0) {
-            let p = ground(e.body, e.pos, 3.5);
-            let sc = if def.is_commander || def.is_structure { 1.45 } else { 0.85 };
-            fx.dark_smoke(p, sc);
+        // 3a. Emit continuous 3D curl-noise fire smoke plumes from heavily damaged (<45% HP) units!
+        if !pb.paused && e.hp < def.health * vp_sim::Fixed::from_f64(0.45) {
+            let p = ground(e.body, e.pos, 3.2);
+            let sc = if def.is_commander || def.is_structure { 1.35 } else { 0.85 };
+            let key = (e.id as u64) | (2u64 << 40);
+            fx.push_fluid_point(key, p, crate::fx::FluidKind::FirePlume, sc);
         }
 
         // 3b. Volumetric HDR Nano-Lathe Construction Beams from every building Commander & Fabber!
@@ -538,12 +539,18 @@ fn draw_systems_vfx(
         }
     }
 
-    // 3d. Rising residual smoke plumes from recent charred battlefield wrecks
+    // 3d. Rising continuous curl-noise residual smoke plumes from recent charred battlefield wrecks
     if !pb.paused {
-        for (wi, w) in world.wrecks.iter().enumerate() {
-            if w.metal > vp_sim::Fixed::from_int(140) && ((world.tick as usize + wi * 13) % 14 == 0) {
+        let mut wreck_plumes = 0usize;
+        for w in world.wrecks.iter().rev() {
+            if w.metal > vp_sim::Fixed::from_int(140) {
                 let p = ground(w.body, w.pos, 1.8);
-                fx.dark_smoke(p, 0.95);
+                let key = (w.id as u64) | (3u64 << 40);
+                fx.push_fluid_point(key, p, crate::fx::FluidKind::WreckPlume, 0.95);
+                wreck_plumes += 1;
+                if wreck_plumes >= 28 {
+                    break;
+                }
             }
         }
     }

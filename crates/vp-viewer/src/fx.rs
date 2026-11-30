@@ -878,6 +878,94 @@ pub struct Ribbon {
     pub width: f32,
 }
 
+/// Volumetric fluid smoke stream archetypes (zero discrete circles or dots).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FluidKind {
+    /// Crisp sunlit propellant exhaust curling behind homing missiles.
+    Missile,
+    /// Warm pale cordite wake trailing heavy artillery shells.
+    Artillery,
+    /// Translucent wingtip / jet vapour contrail behind fast aircraft.
+    Contrail,
+    /// Dense oily charcoal smoke rising from burning damaged units (<45% HP).
+    FirePlume,
+    /// Smoldering atmospheric smoke column rising from charred battlefield wrecks.
+    WreckPlume,
+    /// One-shot rising swirling explosion mushroom/thermal column.
+    ExplosionPlume,
+}
+
+impl FluidKind {
+    fn is_anchored_plume(self) -> bool {
+        matches!(self, Self::FirePlume | Self::WreckPlume)
+    }
+
+    fn params(self) -> (f32, f32, f32, f32, f32, f32, [f32; 3], f32, f32) {
+        // (max_age, base_width, expand, buoyancy, curl_strength, drag, base_rgb, peak_alpha, base_heat)
+        match self {
+            Self::Missile => (2.6, 1.55, 2.65, 2.0, 28.0, 2.4, [0.92, 0.93, 0.96], 0.76, 1.45),
+            Self::Artillery => (2.1, 1.35, 2.35, 1.7, 24.0, 2.2, [0.82, 0.79, 0.74], 0.60, 0.65),
+            Self::Contrail => (1.85, 0.95, 2.05, 0.4, 16.0, 1.8, [0.88, 0.92, 0.97], 0.40, 0.0),
+            Self::FirePlume => (3.0, 1.85, 2.65, 9.2, 38.0, 1.5, [0.16, 0.15, 0.16], 0.82, 1.45),
+            Self::WreckPlume => (3.6, 1.95, 2.75, 7.2, 34.0, 1.3, [0.21, 0.21, 0.23], 0.66, 0.50),
+            Self::ExplosionPlume => (3.5, 3.05, 2.85, 11.5, 44.0, 1.8, [0.18, 0.17, 0.18], 0.88, 2.05),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct FluidNode {
+    pos: Vec3,
+    vel: Vec3,
+    age: f32,
+    max_age: f32,
+    width: f32,
+    arc: f32,
+    heat: f32,
+}
+
+#[derive(Clone, Debug)]
+struct FluidStream {
+    kind: FluidKind,
+    nodes: Vec<FluidNode>,
+    total_arc: f32,
+    last_pos: Vec3,
+    idle_age: f32,
+    scale: f32,
+}
+
+const MAX_FLUID_STREAMS: usize = 240;
+const MAX_FLUID_NODES: usize = 44;
+
+/// 2-octave smooth 3D vector potential for divergence-free curl turbulence.
+#[inline]
+fn fluid_potential(p: Vec3, t: f32) -> Vec3 {
+    let q1 = p * 0.042 + Vec3::new(t * 0.34, -t * 0.22, t * 0.18);
+    let q2 = p * 0.112 + Vec3::new(-t * 0.56, t * 0.42, -t * 0.29);
+    let psi1 = Vec3::new(
+        (q1.y * 1.13 + q1.z * 0.79).sin() + (q1.z * 1.37 - q1.x * 0.61).cos() * 0.65,
+        (q1.z * 1.21 + q1.x * 0.83).sin() + (q1.x * 1.29 - q1.y * 0.67).cos() * 0.65,
+        (q1.x * 1.07 + q1.y * 0.91).sin() + (q1.y * 1.41 - q1.z * 0.59).cos() * 0.65,
+    );
+    let psi2 = Vec3::new(
+        (q2.y * 1.31 - q2.z * 0.97).sin() * 0.38,
+        (q2.z * 1.19 - q2.x * 1.03).sin() * 0.38,
+        (q2.x * 1.27 - q2.y * 0.89).sin() * 0.38,
+    );
+    psi1 + psi2
+}
+
+/// Strictly divergence-free 3D curl-noise velocity field (Bridson 2007).
+#[inline]
+fn curl_velocity(pos: Vec3, t: f32) -> Vec3 {
+    const E: f32 = 0.25;
+    let inv2e = 1.0 / (2.0 * E);
+    let dx = (fluid_potential(pos + Vec3::X * E, t) - fluid_potential(pos - Vec3::X * E, t)) * inv2e;
+    let dy = (fluid_potential(pos + Vec3::Y * E, t) - fluid_potential(pos - Vec3::Y * E, t)) * inv2e;
+    let dz = (fluid_potential(pos + Vec3::Z * E, t) - fluid_potential(pos - Vec3::Z * E, t)) * inv2e;
+    Vec3::new(dy.z - dz.y, dz.x - dx.z, dx.y - dy.x)
+}
+
 #[derive(Resource, Default)]
 pub struct Effects {
     specs: HashMap<String, Option<Arc<Effect>>>,
@@ -891,8 +979,12 @@ pub struct Effects {
     explodes: std::collections::HashSet<u32>,
     /// Short-lived dynamic light flashes (explosions / impacts): (pos, color, peak_intensity, range, age, life).
     flashes: Vec<(Vec3, Color, f32, f32, f32, f32)>,
-    /// Lightweight smoke/ember puffs trailing missiles & heavy shells.
+    /// Lightweight additive sparks, fireballs & bouncing debris shards.
     trails: Vec<Particle>,
+    /// Continuous 3D curl-noise advected volumetric fluid smoke streams.
+    fluid_streams: HashMap<u64, FluidStream>,
+    fluid_time: f32,
+    next_plume_id: u64,
     /// Live projectile ribbon trails populated each frame by `fire::fly`.
     pub ribbons: Vec<Ribbon>,
     /// Live volumetric HDR energy beams (nano-lathe construction, factory gantry,
@@ -940,17 +1032,220 @@ impl Effects {
         }
     }
 
-    /// Spawn a procedural projectile impact flash, armor sparks, and smoke/ember puff at `pos`.
+    /// Feed a continuous 3D curl-noise fluid smoke stream (`key` uniquely identifies
+    /// the missile, aircraft, burning unit, or smoldering wreck). Automatically
+    /// subdivides fast-moving segments so trails stay 100% continuous even at 8x speed.
+    pub fn push_fluid_point(&mut self, key: u64, pos: Vec3, kind: FluidKind, scale: f32) {
+        let scale = scale.clamp(0.45, 2.5);
+        let (max_age, base_w, _, buoyancy, _, _, _, _, base_heat) = kind.params();
+        let width = base_w * scale;
+
+        if !self.fluid_streams.contains_key(&key) {
+            if self.fluid_streams.len() >= MAX_FLUID_STREAMS {
+                // Evict the oldest idle stream so fresh missiles/plumes always appear
+                if let Some((&evict_key, _)) = self
+                    .fluid_streams
+                    .iter()
+                    .max_by(|a, b| a.1.idle_age.total_cmp(&b.1.idle_age))
+                {
+                    if self.fluid_streams[&evict_key].idle_age > 0.05 {
+                        self.fluid_streams.remove(&evict_key);
+                    } else {
+                        return;
+                    }
+                }
+            }
+            let mut nodes = Vec::with_capacity(16);
+            if kind.is_anchored_plume() {
+                // Seed 3 rising starter nodes so anchored plumes immediately have smooth length
+                for k in (0..3).rev() {
+                    let h = k as f32 * 2.4 * scale;
+                    nodes.push(FluidNode {
+                        pos: pos + Vec3::new(0.0, h, 0.0),
+                        vel: Vec3::new(0.0, buoyancy * 0.4, 0.0),
+                        age: k as f32 * 0.28,
+                        max_age,
+                        width,
+                        arc: (2 - k) as f32 * 2.4 * scale,
+                        heat: if k == 0 { base_heat } else { base_heat * 0.35 },
+                    });
+                }
+            } else {
+                nodes.push(FluidNode {
+                    pos,
+                    vel: Vec3::ZERO,
+                    age: 0.0,
+                    max_age,
+                    width,
+                    arc: 0.0,
+                    heat: base_heat,
+                });
+            }
+            self.fluid_streams.insert(
+                key,
+                FluidStream {
+                    kind,
+                    nodes,
+                    total_arc: if kind.is_anchored_plume() { 4.8 * scale } else { 0.0 },
+                    last_pos: pos,
+                    idle_age: 0.0,
+                    scale,
+                },
+            );
+            return;
+        }
+
+        let stream = self.fluid_streams.get_mut(&key).unwrap();
+        stream.idle_age = 0.0;
+        stream.scale = scale;
+
+        if kind.is_anchored_plume() {
+            // Keep newest node pinned on the fire/wreck; release a new rising segment
+            // whenever buoyancy lifts the previous node >= 2.6 units above the source.
+            let step_h = (2.6 * scale).clamp(1.8, 5.5);
+            if let Some(head) = stream.nodes.last_mut() {
+                head.pos = pos;
+                head.vel = Vec3::ZERO;
+                head.age = 0.0;
+                head.heat = base_heat;
+                head.width = width;
+            }
+            let need_new = stream.nodes.len() < 2
+                || stream.nodes[stream.nodes.len() - 2].pos.distance(pos) >= step_h;
+            if need_new {
+                stream.total_arc += step_h;
+                let released_vel = Vec3::new(0.0, buoyancy * 0.55, 0.0);
+                if let Some(prev) = stream.nodes.last_mut() {
+                    prev.vel = released_vel;
+                }
+                stream.nodes.push(FluidNode {
+                    pos,
+                    vel: Vec3::ZERO,
+                    age: 0.0,
+                    max_age,
+                    width,
+                    arc: stream.total_arc,
+                    heat: base_heat,
+                });
+                if stream.nodes.len() > MAX_FLUID_NODES {
+                    stream.nodes.remove(0);
+                }
+            }
+            stream.last_pos = pos;
+            return;
+        }
+
+        // Moving trail (Missile / Artillery / Contrail): subdivide fast jumps smoothly
+        let prev = stream.last_pos;
+        let dist = pos.distance(prev);
+        if dist > 140.0 {
+            // Discontinuous teleport or recycled ID: start a fresh spine
+            stream.nodes.clear();
+            stream.total_arc = 0.0;
+            stream.nodes.push(FluidNode {
+                pos,
+                vel: Vec3::ZERO,
+                age: 0.0,
+                max_age,
+                width,
+                arc: 0.0,
+                heat: base_heat,
+            });
+            stream.last_pos = pos;
+            return;
+        }
+
+        let step_len = match kind {
+            FluidKind::Missile => 2.8,
+            FluidKind::Artillery => 3.2,
+            _ => 3.6,
+        };
+        if dist >= step_len * 0.7 {
+            let steps = ((dist / step_len).ceil() as usize).clamp(1, 14);
+            let dir = (pos - prev) / dist.max(1e-4);
+            // Small wake momentum pushes exhaust slightly back/outward before curl takes over
+            let wake_vel = -dir * 2.2;
+            for s in 1..=steps {
+                let frac = s as f32 / steps as f32;
+                let p = prev.lerp(pos, frac);
+                stream.total_arc += dist / steps as f32;
+                let sub_age = (1.0 - frac) * 0.05;
+                stream.nodes.push(FluidNode {
+                    pos: p,
+                    vel: wake_vel,
+                    age: sub_age,
+                    max_age,
+                    width,
+                    arc: stream.total_arc,
+                    heat: if s == steps { base_heat } else { base_heat * (0.4 + 0.6 * frac) },
+                });
+                if stream.nodes.len() > MAX_FLUID_NODES {
+                    stream.nodes.remove(0);
+                }
+            }
+            stream.last_pos = pos;
+        } else if let Some(head) = stream.nodes.last_mut() {
+            // Keep tip glued to engine nozzle between steps
+            head.pos = pos;
+            head.age = 0.0;
+            head.heat = base_heat;
+        }
+    }
+
+    /// Launch a one-shot swirling volumetric rising explosion smoke column at `pos`.
+    pub fn spawn_explosion_plume(&mut self, pos: Vec3, scale: f32) {
+        if self.fluid_streams.len() >= MAX_FLUID_STREAMS {
+            return;
+        }
+        let scale = scale.clamp(0.45, 2.6);
+        let (max_age, base_w, _, buoyancy, _, _, _, _, base_heat) =
+            FluidKind::ExplosionPlume.params();
+        let max_age = (max_age * (0.75 + 0.35 * scale)).clamp(2.0, 4.6);
+        let width = base_w * scale;
+        let id = self.next_plume_id;
+        self.next_plume_id = self.next_plume_id.wrapping_add(1);
+        let key = (5u64 << 44) | id;
+        let angle = (id as f32 * 2.39996 + pos.x * 0.31) % std::f32::consts::TAU;
+        let lean = Vec3::new(angle.cos(), 0.0, angle.sin()) * (1.4 * scale);
+
+        let mut nodes = Vec::with_capacity(7);
+        let count = 6usize;
+        for i in 0..count {
+            let f = i as f32 / (count - 1) as f32;
+            // Seed a curved rising column from crater floor (i=count-1) up to billowing crown (i=0)
+            let up_h = (1.0 - f) * (5.5 * scale);
+            let spread = (1.0 - f) * lean;
+            let vel_up = buoyancy * (0.55 + 0.75 * (1.0 - f));
+            nodes.push(FluidNode {
+                pos: pos + Vec3::new(0.0, 0.7 + up_h, 0.0) + spread,
+                vel: Vec3::new(spread.x * 1.4, vel_up, spread.z * 1.4),
+                age: (1.0 - f) * 0.22,
+                max_age,
+                width: width * (0.75 + 0.55 * (1.0 - f)),
+                arc: f * 6.0 * scale,
+                heat: base_heat * (0.25 + 0.75 * f),
+            });
+        }
+        self.fluid_streams.insert(
+            key,
+            FluidStream {
+                kind: FluidKind::ExplosionPlume,
+                nodes,
+                total_arc: 6.0 * scale,
+                last_pos: pos,
+                idle_age: 0.1,
+                scale,
+            },
+        );
+    }
+
+    /// Spawn a procedural projectile impact flash, armor sparks, and volumetric smoke plume at `pos`.
     pub fn impact(&mut self, pos: Vec3, splash: f32, team: usize) {
         let (up, _, _) = crate::planet::frame(pos);
         if splash > 0.5 {
-            let scale = (splash / 14.0).clamp(0.45, 1.5);
+            let scale = (splash / 14.0).clamp(0.48, 1.55);
             self.fireball_puff(pos + up * 0.8, 0.85 * scale);
-            for k in 0..4 {
-                let a = k as f32 * 1.57 + pos.x * 0.3;
-                let off = Vec3::new(a.cos(), 0.4, a.sin()) * (1.2 * scale);
-                self.trail_puff(pos + off, true, team);
-            }
+            self.spawn_explosion_plume(pos + up * 0.5, scale * 0.85);
             for _ in 0..3 {
                 self.debris_shard(pos + up * 0.8, 12.0 * scale, team);
             }
@@ -963,7 +1258,6 @@ impl Effects {
             );
         } else {
             self.weld_spark(pos + up * 0.5, team);
-            self.trail_puff(pos + up * 0.6, false, team);
             self.push_flash(
                 pos + up * 1.2,
                 Color::srgb(1.0, 0.72, 0.35),
@@ -974,7 +1268,7 @@ impl Effects {
         }
     }
 
-    /// Spawn a multi-stage volumetric fireball, billowing smoke column, and bouncing
+    /// Spawn a multi-stage volumetric fireball, billowing curl-noise smoke columns, and bouncing
     /// molten armor debris shards when a unit or structure explodes!
     pub fn death_fallback(
         &mut self,
@@ -984,12 +1278,12 @@ impl Effects {
         team: usize,
     ) {
         let (up, _, _) = crate::planet::frame(pos);
-        let (puffs, shards, fireballs, spread, peak, range, life) = if is_commander {
-            (28, 30, 8, 9.5, 4_200_000.0, 220.0, 1.8)
+        let (plumes, shards, fireballs, spread, peak, range, life) = if is_commander {
+            (4, 30, 8, 9.5, 4_200_000.0, 220.0, 1.8)
         } else if big_structure {
-            (14, 16, 4, 4.4, 1_450_000.0, 110.0, 0.85)
+            (2, 16, 4, 4.4, 1_450_000.0, 110.0, 0.85)
         } else {
-            (6, 7, 2, 1.8, 480_000.0, 52.0, 0.45)
+            (1, 7, 2, 1.8, 480_000.0, 52.0, 0.45)
         };
         // Stage 1: Blazing multi-core expanding fireballs
         for k in 0..fireballs {
@@ -998,11 +1292,13 @@ impl Effects {
             let f_scale = if is_commander { 2.4 } else if big_structure { 1.45 } else { 0.9 };
             self.fireball_puff(pos + Vec3::new(a.cos() * r, 0.8 + k as f32 * 0.65, a.sin() * r), f_scale);
         }
-        // Stage 2: Billowing dark explosion smoke cloud
-        for k in 0..puffs {
-            let a = k as f32 * (std::f32::consts::TAU / puffs as f32) + pos.z * 0.2;
-            let off = Vec3::new(a.cos() * spread, 0.6 + (k % 4) as f32 * 1.1, a.sin() * spread);
-            self.dark_smoke(pos + off, if is_commander { 2.2 } else if big_structure { 1.35 } else { 0.85 });
+        // Stage 2: Rising volumetric 3D curl-noise explosion smoke columns (zero dots!)
+        let p_scale = if is_commander { 2.35 } else if big_structure { 1.45 } else { 0.92 };
+        for k in 0..plumes {
+            let a = k as f32 * (std::f32::consts::TAU / plumes as f32) + pos.z * 0.25;
+            let r = if k == 0 { 0.0 } else { spread * 0.52 };
+            let off = Vec3::new(a.cos() * r, 0.4, a.sin() * r);
+            self.spawn_explosion_plume(pos + off, p_scale * if k == 0 { 1.0 } else { 0.78 });
         }
         // Stage 3: Arcing molten armor debris shards that bounce off the terrain!
         let v_spd = if is_commander { 32.0 } else if big_structure { 22.0 } else { 14.0 };
@@ -1080,27 +1376,6 @@ impl Effects {
         });
     }
 
-    /// Emit rising charcoal-ember battle smoke from burning damaged units and wrecks.
-    pub fn dark_smoke(&mut self, pos: Vec3, scale: f32) {
-        if self.trails.len() >= 3200 {
-            return;
-        }
-        let seed = pos.x * 5.3 + pos.z * 8.1 + self.trails.len() as f32 * 2.7;
-        let drift = Vec3::new((seed * 1.7).sin() * 1.4, 3.6 + (seed * 0.9).cos().abs() * 2.0, (seed * 1.3).cos() * 1.4);
-        self.trails.push(Particle {
-            pos,
-            vel: drift,
-            age: 0.0,
-            life: 1.9,
-            size: Vec2::splat(1.8 * scale),
-            rot: seed % std::f32::consts::TAU,
-            spin: 0.55,
-            cell: 0,
-            axis: (Vec3::new(0.0, 1.0, 0.0), Vec3::Y),
-            owed: 0.0,
-        });
-    }
-
     /// Push a volumetric additive HDR energy beam (rendered with glowing sheath + white-hot core).
     pub fn push_beam(&mut self, from: Vec3, to: Vec3, rgb: [f32; 3], width: f32) {
         if self.beams.len() < 256 {
@@ -1112,28 +1387,6 @@ impl Effects {
         if self.flashes.len() < 48 {
             self.flashes.push((pos, color, intensity, range, 0.0, life));
         }
-    }
-
-    /// Emit a lush billowing smoke/ember trail puff behind a flying missile or artillery shell.
-    pub fn trail_puff(&mut self, pos: Vec3, is_missile: bool, team: usize) {
-        if self.trails.len() >= 2800 {
-            return;
-        }
-        let up = Vec3::Y;
-        let life = if is_missile { 1.45 } else { 0.45 };
-        let size = if is_missile { 1.75 } else { 1.05 };
-        self.trails.push(Particle {
-            pos,
-            vel: up * if is_missile { 1.5 } else { 0.5 },
-            age: 0.0,
-            life,
-            size: Vec2::splat(size),
-            rot: (pos.x * 7.1 + pos.z * 3.7) % std::f32::consts::TAU,
-            spin: 0.8,
-            cell: team as u32,
-            axis: (if is_missile { Vec3::ONE } else { Vec3::ZERO }, up),
-            owed: 0.0,
-        });
     }
 
     /// Active dynamic lights near `focus` for the pooled PointLight system.
@@ -1498,6 +1751,41 @@ fn simulate(time: Res<Time>, rate: Res<crate::skin::AnimationRate>, mut fx: ResM
     });
     fx.rng = Some(rng);
 
+    // Step 3D divergence-free curl-noise fluid smoke simulation
+    fx.fluid_time += dt;
+    let ft = fx.fluid_time;
+    let ambient_wind = Vec3::new(4.8, 0.0, -2.6);
+    fx.fluid_streams.retain(|_, stream| {
+        stream.idle_age += dt;
+        let (_, _, _, buoyancy, curl_str, drag, _, _, _) = stream.kind.params();
+        let drag_k = (-drag * dt).exp();
+        let anchored_live = stream.kind.is_anchored_plume() && stream.idle_age <= 0.30;
+        let n_len = stream.nodes.len();
+        for (idx, node) in stream.nodes.iter_mut().enumerate() {
+            // Keep the newest node pinned to an actively burning unit/wreck
+            if anchored_live && idx + 1 == n_len {
+                continue;
+            }
+            node.age += dt;
+            // Cool thermal glow quickly so only fresh exhaust / fire base glows incandescent
+            node.heat = (node.heat - dt * 5.2).max(0.0);
+            let life_f = (node.age / node.max_age).clamp(0.0, 1.0);
+            // Curl turbulence ramps smoothly as the smoke cools and expands into eddies
+            let eddy = curl_velocity(node.pos, ft) * (curl_str * (0.35 + 0.95 * life_f));
+            let wind = ambient_wind * (0.45 + 0.85 * life_f);
+            let rise = Vec3::Y * (buoyancy * (1.1 - 0.55 * life_f));
+            node.vel *= drag_k;
+            node.pos += (node.vel + eddy + wind + rise) * dt;
+            // Keep fluid billows above terrain floor so ground explosions roll over hills cleanly
+            let floor = crate::terrain::relief(node.pos) + 0.55;
+            if node.pos.y < floor {
+                node.pos.y = floor;
+            }
+        }
+        stream.nodes.retain(|n| n.age < n.max_age);
+        !(stream.nodes.is_empty() || (stream.nodes.len() < 2 && stream.idle_age > 0.35))
+    });
+
     // drop finished one-shots; persistent slots stay put (their indices are keys)
     if fx.live.iter().any(|i| !i.persistent && i.finished()) {
         let old = std::mem::take(&mut fx.live);
@@ -1858,7 +2146,6 @@ fn draw(
 
     // Draw volumetric tapered ribbon trails for missiles, plasma lasers, and artillery shells.
     if !fx.ribbons.is_empty() {
-        let smoke_tex = "generated/textures/effects/smoke.png".to_string();
         let beam_uv = [
             Vec2::new(0.0, 0.5),
             Vec2::new(1.0, 0.5),
@@ -1893,27 +2180,17 @@ fn draw(
 
                 match rib.flight {
                     crate::fire::Flight::Seeking => {
-                        // Thick expanding smoke contrail + blazing rocket exhaust near head
-                        let w0 = side * (rib.width * (1.35 - 0.55 * frac0));
-                        let w1 = side * (rib.width * (1.35 - 0.55 * frac1));
-                        let gs = groups
-                            .entry((smoke_tex.clone(), Blend::Alpha))
-                            .or_default();
-                        gs.quads.push((
-                            d2,
-                            [p0 - w0, p0 + w0, p1 + w1, p1 - w1],
-                            beam_uv,
-                            [0.86, 0.88, 0.92, (f * 0.58).clamp(0.0, 0.58)],
-                        ));
-                        if f > 0.55 {
-                            let hot = (f - 0.55) / 0.45;
-                            let hw = side * (rib.width * 0.45 * hot);
+                        // Volumetric smoke contrail is rendered by the 3D curl-noise FluidStream;
+                        // keep a crisp blazing additive rocket flame core right behind the warhead.
+                        if f > 0.62 {
+                            let hot = (f - 0.62) / 0.38;
+                            let hw = side * (rib.width * 0.42 * hot);
                             let ga = groups.entry((softdot.clone(), Blend::Add)).or_default();
                             ga.quads.push((
                                 d2,
                                 [p0 - hw, p0 + hw, p1 + hw, p1 - hw],
                                 beam_uv,
-                                [2.6 * hot, 1.8 * hot, 0.8 * hot, 0.85 * hot],
+                                [3.2 * hot, 2.0 * hot, 0.85 * hot, 0.92 * hot],
                             ));
                         }
                     }
@@ -2094,24 +2371,231 @@ fn draw(
     }
 }
 
+/// Volumetric domain-warped 3D curl-noise fluid smoke ribbon material (`smoke.wesl`).
+#[derive(Asset, AsBindGroup, Reflect, Debug, Clone)]
+pub struct SmokeMaterial {
+    /// x: elapsed fluid seconds, y: turbulence strength, z: sun scatter strength, w: unused.
+    #[uniform(0)]
+    params: Vec4,
+}
+
+impl Material for SmokeMaterial {
+    fn fragment_shader() -> ShaderRef {
+        "embedded://vp_viewer/smoke.wesl".into()
+    }
+
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Premultiplied
+    }
+
+    fn specialize(
+        _pipeline: &bevy::pbr::MaterialPipeline,
+        descriptor: &mut bevy::render::render_resource::RenderPipelineDescriptor,
+        _layout: &bevy::mesh::MeshVertexBufferLayoutRef,
+        _key: bevy::pbr::MaterialPipelineKey<Self>,
+    ) -> Result<(), bevy::render::render_resource::SpecializedMeshPipelineError> {
+        descriptor.primitive.cull_mode = None;
+        if let Some(ds) = &mut descriptor.depth_stencil {
+            ds.depth_write_enabled = Some(false);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Component)]
+struct FluidSmokeBatch;
+
+#[derive(Resource, Default)]
+struct FluidSmokeState {
+    batch: Option<(Entity, Handle<Mesh>, Handle<SmokeMaterial>)>,
+}
+
+/// Render every active 3D curl-noise fluid smoke stream into a single batched volumetric mesh.
+fn draw_fluid_smoke(
+    mut commands: Commands,
+    fx: Res<Effects>,
+    mut state: ResMut<FluidSmokeState>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut mats: ResMut<Assets<SmokeMaterial>>,
+    mut vis: Query<&mut Visibility, With<FluidSmokeBatch>>,
+    cam: Query<(&GlobalTransform, &Camera), With<crate::MainCamera>>,
+) {
+    let Some((cam, _)) = cam.iter().find(|(_, c)| c.is_active) else {
+        return;
+    };
+    let eye = cam.translation();
+    let cam_right = cam.right().as_vec3();
+
+    // Gather visible streams and sort far-to-near so overlapping plumes composite smoothly
+    let mut active: Vec<(f32, &FluidStream)> = Vec::with_capacity(fx.fluid_streams.len());
+    for stream in fx.fluid_streams.values() {
+        if stream.nodes.len() < 2 {
+            continue;
+        }
+        let head = stream.nodes.last().unwrap().pos;
+        let tail = stream.nodes.first().unwrap().pos;
+        let mid = (head + tail) * 0.5;
+        let d2 = eye.distance_squared(mid);
+        if d2 > 1450.0 * 1450.0 && eye.distance_squared(head) > 1450.0 * 1450.0 {
+            continue;
+        }
+        active.push((d2, stream));
+    }
+
+    if active.is_empty() {
+        if let Some((e, _, _)) = &state.batch
+            && let Ok(mut v) = vis.get_mut(*e)
+        {
+            *v = Visibility::Hidden;
+        }
+        return;
+    }
+
+    active.sort_by(|a, b| b.0.total_cmp(&a.0));
+
+    let total_nodes: usize = active.iter().map(|(_, s)| s.nodes.len()).sum();
+    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(total_nodes * 2);
+    let mut normals: Vec<[f32; 3]> = Vec::with_capacity(total_nodes * 2);
+    let mut uvs: Vec<[f32; 2]> = Vec::with_capacity(total_nodes * 2);
+    let mut colors: Vec<[f32; 4]> = Vec::with_capacity(total_nodes * 2);
+    let mut indices: Vec<u32> = Vec::with_capacity(total_nodes * 6);
+
+    for (_, stream) in active {
+        let n = stream.nodes.len();
+        let (_, _, expand, _, _, _, rgb, peak_alpha, _) = stream.kind.params();
+        let detached = stream.idle_age > 0.30 || stream.kind == FluidKind::ExplosionPlume;
+        let base_v = positions.len() as u32;
+        let mut prev_side = cam_right;
+
+        for (i, node) in stream.nodes.iter().enumerate() {
+            let tangent = if i == 0 {
+                stream.nodes[1].pos - node.pos
+            } else if i + 1 == n {
+                node.pos - stream.nodes[n - 2].pos
+            } else {
+                stream.nodes[i + 1].pos - stream.nodes[i - 1].pos
+            };
+            let dir = tangent.try_normalize().unwrap_or(Vec3::Y);
+            let to_eye = (eye - node.pos).normalize_or_zero();
+            let mut side = dir.cross(to_eye).try_normalize().unwrap_or(prev_side);
+            if i > 0 && side.dot(prev_side) < 0.0 {
+                side = -side;
+            }
+            prev_side = side;
+
+            let life_f = (node.age / node.max_age).clamp(0.0, 1.0);
+            let half_w = node.width * (0.70 + expand * life_f.sqrt());
+
+            // Smooth fade at both ends so zero blunt quad cutoffs ever appear
+            let strip_f = i as f32 / (n - 1) as f32;
+            let tail_cap = (strip_f * 4.5).clamp(0.0, 1.0);
+            let head_cap = if detached {
+                ((1.0 - strip_f) * 4.5).clamp(0.0, 1.0)
+            } else if i + 1 == n {
+                0.35
+            } else {
+                ((1.0 - strip_f) * 8.0 + 0.35).clamp(0.0, 1.0)
+            };
+            let age_fade = (1.0 - life_f).powf(1.30);
+            let alpha = (peak_alpha * age_fade * tail_cap * head_cap).clamp(0.0, 0.92);
+
+            // Encode optional thermal glow above 1.0 in R channel (decoded cleanly in smoke.wesl)
+            let col = if node.heat > 0.01 {
+                [1.0 + node.heat, rgb[1], rgb[2], alpha]
+            } else {
+                [rgb[0], rgb[1], rgb[2], alpha]
+            };
+
+            let left = node.pos - side * half_w;
+            let right = node.pos + side * half_w;
+            let u = node.arc * 0.14;
+
+            positions.push(left.to_array());
+            positions.push(right.to_array());
+            normals.push([0.0, 1.0, 0.0]);
+            normals.push([0.0, 1.0, 0.0]);
+            uvs.push([u, 0.0]);
+            uvs.push([u, 1.0]);
+            colors.push(col);
+            colors.push(col);
+
+            if i + 1 < n {
+                let v0 = base_v + (i as u32) * 2;
+                let v1 = v0 + 1;
+                let v2 = v0 + 2;
+                let v3 = v0 + 3;
+                indices.extend_from_slice(&[v0, v1, v3, v0, v3, v2]);
+            }
+        }
+    }
+
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    mesh.insert_indices(Indices::U32(indices));
+
+    match &state.batch {
+        Some((e, h_mesh, h_mat)) => {
+            if let Some(mut m) = meshes.get_mut(h_mesh) {
+                *m = mesh;
+            }
+            if let Some(mut mat) = mats.get_mut(h_mat) {
+                mat.params.x = fx.fluid_time;
+            }
+            if let Ok(mut v) = vis.get_mut(*e) {
+                *v = Visibility::Visible;
+            }
+        }
+        None => {
+            let h_mesh = meshes.add(mesh);
+            let h_mat = mats.add(SmokeMaterial {
+                params: Vec4::new(fx.fluid_time, 1.0, 1.0, 0.0),
+            });
+            let e = commands
+                .spawn((
+                    FluidSmokeBatch,
+                    Mesh3d(h_mesh.clone()),
+                    MeshMaterial3d(h_mat.clone()),
+                    Transform::IDENTITY,
+                    GlobalTransform::IDENTITY,
+                    Visibility::Visible,
+                    NoFrustumCulling,
+                    bevy::light::NotShadowCaster,
+                ))
+                .id();
+            state.batch = Some((e, h_mesh, h_mat));
+        }
+    }
+}
+
 pub struct FxPlugin;
 
 impl Plugin for FxPlugin {
     fn build(&self, app: &mut App) {
         bevy::asset::embedded_asset!(app, "fx.wesl");
-        app.add_plugins(MaterialPlugin::<ParticleMaterial>::default())
-            .init_resource::<Effects>()
-            .init_resource::<Batches>()
-            .add_systems(
-                Update,
-                (hooks, test_effect, simulate)
-                    .chain()
-                    .after(crate::anim::drive)
-                    .before(crate::collect_shots),
-            )
-            .add_systems(
-                PostUpdate,
-                draw.after(bevy::transform::TransformSystems::Propagate),
-            );
+        bevy::asset::embedded_asset!(app, "smoke.wesl");
+        app.add_plugins((
+            MaterialPlugin::<ParticleMaterial>::default(),
+            MaterialPlugin::<SmokeMaterial>::default(),
+        ))
+        .init_resource::<Effects>()
+        .init_resource::<Batches>()
+        .init_resource::<FluidSmokeState>()
+        .add_systems(
+            Update,
+            (hooks, test_effect, simulate)
+                .chain()
+                .after(crate::anim::drive)
+                .before(crate::collect_shots),
+        )
+        .add_systems(
+            PostUpdate,
+            (draw, draw_fluid_smoke).after(bevy::transform::TransformSystems::Propagate),
+        );
     }
 }

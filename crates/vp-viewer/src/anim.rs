@@ -1295,9 +1295,10 @@ pub fn procedural_animate(
             t.scale = Vec3::new(0.92 + 0.12 * pulse, 0.92 + 0.12 * pulse, pulse);
             t
         });
-        if is_air && is_moving && !pb.paused && ((world.tick + e.id) % 3 == 0) {
+        if is_air && is_moving && !pb.paused {
             let tail = root_pos - root_fwd * (def.radius.to_f64() as f32 * 1.4);
-            fx.trail_puff(tail, false, e.owner.0 as usize);
+            let key = (e.id as u64) | (1u64 << 40);
+            fx.push_fluid_point(key, tail, crate::fx::FluidKind::Contrail, 0.78);
         }
     }
 }

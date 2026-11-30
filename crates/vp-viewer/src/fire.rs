@@ -144,7 +144,6 @@ pub struct Projectile {
     arc: f32,
     team: usize,
     splash: f32,
-    trail_cd: f32,
     trail: Vec<Vec3>,
 }
 
@@ -229,7 +228,6 @@ pub fn launch(
                 },
                 team: f.team,
                 splash: look.splash,
-                trail_cd: 0.0,
                 trail: vec![muzzle],
             },
             Mesh3d(if look.flight == Flight::Direct {
@@ -339,19 +337,23 @@ pub fn fly(
                 }
             }
             if p.flight == Flight::Seeking || p.splash > 0.5 {
-                let step_dt = dt / subs as f32;
-                let cadence = if p.flight == Flight::Seeking {
-                    0.024
+                let kind = if p.flight == Flight::Seeking {
+                    crate::fx::FluidKind::Missile
                 } else {
-                    0.05
+                    crate::fx::FluidKind::Artillery
                 };
+                let scale = if p.flight == Flight::Seeking {
+                    1.05
+                } else {
+                    (0.75 + p.splash * 0.045).clamp(0.75, 1.55)
+                };
+                let key = e.to_bits();
+                if prev_k <= 0.001 {
+                    effects.push_fluid_point(key, sample_pos(0.0), kind, scale);
+                }
                 for s in 1..=subs {
-                    p.trail_cd -= step_dt;
-                    if p.trail_cd <= 0.0 {
-                        p.trail_cd = cadence;
-                        let u = prev_k + (k - prev_k) * (s as f32 / subs as f32);
-                        effects.trail_puff(sample_pos(u), p.flight == Flight::Seeking, p.team);
-                    }
+                    let u = prev_k + (k - prev_k) * (s as f32 / subs as f32);
+                    effects.push_fluid_point(key, sample_pos(u), kind, scale);
                 }
             }
         }
