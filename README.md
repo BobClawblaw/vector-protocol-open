@@ -88,7 +88,9 @@ Verify endpoints and run a match or a paired mirrored Bench v2 series:
 
 ## Benchmark Report & GitHub Pages
 
-Browse the interactive benchmark dashboard and methodology in [`docs/index.html`](docs/index.html) and [`docs/BENCHMARK_V2.md`](docs/BENCHMARK_V2.md).
+- **Live GitHub Pages Dashboard:** https://bobclawblaw.github.io/vector-protocol-open/
+- **Full 20-Game Scientific Report:** [`docs/SCIENTIFIC_REPORT_20G.md`](docs/SCIENTIFIC_REPORT_20G.md)
+- **Bench v2 Methodology:** [`docs/BENCHMARK_V2.md`](docs/BENCHMARK_V2.md)
 
 ## License
 
