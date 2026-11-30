@@ -116,18 +116,22 @@ fn sync_wreck_meshes(
         .clone();
 
     for w in &world.wrecks {
+        // Skip tiny trace debris below 20 metal so battlefields look cleanly scarred, not polka-dotted
+        if w.metal.to_f64() < 20.0 {
+            continue;
+        }
         let frac = (w.metal.to_f64() / w.max_metal.to_f64().max(1.0)).clamp(0.25, 1.0) as f32;
-        let r = (w.radius.to_f64() as f32 * 0.42 * frac).clamp(1.0, 4.8);
+        let r = (w.radius.to_f64() as f32 * 0.36 * frac).clamp(0.9, 4.2);
         let base_p = entity_bevy_pos(w.body, w.pos, sys);
         let p = if sys {
-            Vec3::new(base_p.x, base_p.y + 0.1, base_p.z)
+            Vec3::new(base_p.x, base_p.y + 0.08, base_p.z)
         } else {
-            on_surface(base_p, 0.05)
+            on_surface(base_p, 0.04)
         };
         let yaw = ((w.id.wrapping_mul(2654435761) >> 16) as f32 / 65535.0) * std::f32::consts::TAU;
         let tf = Transform::from_translation(p)
             .with_rotation(Quat::from_rotation_y(yaw))
-            .with_scale(Vec3::new(r, r * 0.75, r));
+            .with_scale(Vec3::new(r, r * 0.48, r * 0.92));
         if let Some(&ent) = wm.spawned.get(&w.id) {
             if let Ok(mut cur) = tf_q.get_mut(ent) {
                 *cur = tf;

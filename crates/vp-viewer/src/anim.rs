@@ -1232,7 +1232,13 @@ pub fn procedural_animate(
             });
         }
 
-        // 12. Subtle jet contrails behind fast flying aircraft
+        // 12. Pulsing glowing jet thruster cones & subtle contrails behind fast aircraft
+        set_part("thruster", &mut locals, &|r| {
+            let mut t = *r;
+            let pulse = 0.72 + 0.42 * (pa.spin * 28.0 + pa.seed).sin().abs();
+            t.scale = Vec3::new(0.92 + 0.12 * pulse, 0.92 + 0.12 * pulse, pulse);
+            t
+        });
         if is_air && is_moving && !pb.paused && ((world.tick + e.id) % 3 == 0) {
             let tail = root_pos - root_fwd * (def.radius.to_f64() as f32 * 1.4);
             fx.trail_puff(tail, false, e.owner.0 as usize);

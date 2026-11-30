@@ -1088,14 +1088,22 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
         let span = if bomber { r * 2.25 } else if scout { r * 1.45 } else { r * 1.70 };
         let chord = if bomber { r * 1.45 } else { r * 1.05 };
         body.add_swept_wing(f_w * 0.34, 0.0, -r * 0.12, span, chord, chord * 0.28, sweep, if bomber { -0.15 } else { 0.18 }, 0.22, MatQuad::Primary);
-        // Twin canted V-tailfins
+        // Twin canted V-tailfins + glowing intake nacelles
         for s in [-1.0f32, 1.0f32] {
             body.add_prism(s * f_w * 0.55, 0.08, r * 0.68, -f_len * 0.38, 0.14, r * 0.72, 0.08, r * 0.32, -r * 0.22, MatQuad::Secondary);
-            // Glowing twin jet afterburners
-            body.add_barrel(s * f_w * 0.34, 0.0, -f_len * 0.58, -f_len * 0.30, 0.24, 0.30, 8, MatQuad::Armor);
-            body.add_sphere(s * f_w * 0.34, 0.0, -f_len * 0.60, 0.20, 0.20, 0.32, 8, 3, MatQuad::Glow);
+            body.add_barrel(s * f_w * 0.34, 0.0, -f_len * 0.56, -f_len * 0.28, 0.24, 0.30, 8, MatQuad::Armor);
+            // Wingtip strobe beacon
+            body.add_sphere(s * (f_w * 0.34 + span), if bomber { -0.15 } else { 0.18 }, -r * 0.12 + sweep, 0.14, 0.14, 0.20, 6, 2, MatQuad::Glow);
         }
         let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        // Pulsing volumetric plasma afterburner exhaust cones (`thruster` pulses smoothly!)
+        let mut thr = MeshBuilder::new();
+        for s in [-1.0f32, 1.0f32] {
+            thr.add_barrel(s * f_w * 0.34, 0.0, -f_len * 0.54, -f_len * 0.54 - r * 0.95, 0.24, 0.04, 8, MatQuad::Glow);
+        }
+        sc.add_node("thruster", Some(body_idx), [0.0, 0.0, 0.0], thr);
+
         if scout {
             let mut dish = MeshBuilder::new();
             dish.add_ring(0.0, 0.0, 0.0, r * 0.55, r * 0.32, 0.14, 10, MatQuad::Glow);
@@ -1172,43 +1180,55 @@ fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
     }
 
     // =========================================================================
-    // 8. FACTORIES (vaulted industrial bays + holographic pad + sweeping gantry!)
+    // 8. FACTORIES (open exoskeleton arch ribs + holographic pad + sweeping gantry!)
     // =========================================================================
     if shape.starts_with("factory_") {
         let mut body = MeshBuilder::new();
-        let fw = bw * 0.92;
-        let fl = bl * 0.92;
-        let fh = bh * 0.92;
-        // Heavy chamfered armored foundation plinth
-        body.add_prism(0.0, 0.0, fh * 0.18, 0.0, fw * 1.06, fl * 1.06, fw * 0.98, fl * 0.98, 0.0, MatQuad::Armor);
-        // Glowing central build-bay holographic pad
-        body.add_box(0.0, fh * 0.20, fl * 0.04, fw * 0.56, 0.22, fl * 0.62, MatQuad::Glow);
-        // Twin sloped industrial side bastions (leaving front +Z open for unit exit!)
+        let fw = bw * 0.94;
+        let fl = bl * 0.94;
+        let fh = bh * 0.94;
+        // Heavy chamfered octagonal-feel industrial foundation plinth
+        body.add_prism(0.0, 0.0, fh * 0.16, 0.0, fw * 1.04, fl * 1.04, fw * 0.96, fl * 0.96, 0.0, MatQuad::Armor);
+        // Glowing central build-bay holographic emitter ring + floor alignment rails
+        body.add_ring(0.0, fh * 0.20, fl * 0.05, fw * 0.30, fw * 0.22, 0.22, 12, MatQuad::Glow);
         for s in [-1.0f32, 1.0f32] {
-            body.add_prism(s * fw * 0.39, fh * 0.18, fh * 0.96, -fl * 0.04, fw * 0.24, fl * 0.88, fw * 0.16, fl * 0.72, -fl * 0.04, MatQuad::Primary);
-            // Diagonal structural buttresses
-            body.add_prism(s * fw * 0.46, fh * 0.18, fh * 0.62, fl * 0.22, fw * 0.12, fl * 0.24, fw * 0.08, fl * 0.12, 0.0, MatQuad::Secondary);
-            body.add_prism(s * fw * 0.46, fh * 0.18, fh * 0.62, -fl * 0.24, fw * 0.12, fl * 0.24, fw * 0.08, fl * 0.12, 0.0, MatQuad::Secondary);
+            body.add_box(s * fw * 0.26, fh * 0.19, fl * 0.06, 0.26, 0.18, fl * 0.70, MatQuad::Glow);
+            // Low flank armored reactor pods + glowing coolant conduits
+            body.add_prism(s * fw * 0.41, fh * 0.16, fh * 0.58, -fl * 0.05, fw * 0.20, fl * 0.84, fw * 0.14, fl * 0.72, 0.0, MatQuad::Primary);
+            body.add_barrel(s * fw * 0.48, fh * 0.42, -fl * 0.38, fl * 0.26, fh * 0.07, fh * 0.07, 8, MatQuad::Secondary);
+            body.add_barrel(s * fw * 0.34, fh * 0.52, -fl * 0.36, fl * 0.28, fh * 0.04, fh * 0.04, 6, MatQuad::Glow);
         }
-        // Rear turbine / fabrication core housing
-        body.add_prism(0.0, fh * 0.18, fh * 0.84, -fl * 0.38, fw * 0.64, fl * 0.24, fw * 0.54, fl * 0.18, 0.0, MatQuad::Secondary);
-        body.add_frustum(0.0, -fl * 0.36, fh * 0.84, fh * 1.15, fw * 0.16, fw * 0.10, 8, MatQuad::Armor);
-        if tier2 {
-            // Iconic T2 twin glowing power arches & status beacons
+        // 3 dramatic arched exoskeleton ribs spanning over the open assembly bay!
+        for kz in [-0.34f32, -0.08, 0.18] {
+            let z = fl * kz;
             for s in [-1.0f32, 1.0f32] {
-                body.add_frustum(s * fw * 0.40, -fl * 0.34, fh * 0.95, fh * 1.48, fw * 0.07, fw * 0.04, 6, MatQuad::Armor);
-                body.add_sphere(s * fw * 0.40, fh * 1.52, -fl * 0.34, fw * 0.08, fw * 0.08, fw * 0.08, 8, 3, MatQuad::Glow);
+                body.add_limb([s * fw * 0.44, fh * 0.18, z], [s * fw * 0.38, fh * 0.86, z], fw * 0.048, fw * 0.040, 6, MatQuad::Armor);
+                body.add_limb([s * fw * 0.38, fh * 0.86, z], [s * fw * 0.20, fh * 1.08, z], fw * 0.040, fw * 0.036, 6, MatQuad::Primary);
+            }
+            body.add_limb([-fw * 0.20, fh * 1.08, z], [fw * 0.20, fh * 1.08, z], fw * 0.036, fw * 0.036, 6, MatQuad::Secondary);
+        }
+        // Rear power core turbine + angled exhaust stacks
+        body.add_prism(0.0, fh * 0.16, fh * 0.76, -fl * 0.40, fw * 0.58, fl * 0.20, fw * 0.46, fl * 0.14, 0.0, MatQuad::Secondary);
+        for s in [-1.0f32, 1.0f32] {
+            body.add_limb([s * fw * 0.20, fh * 0.72, -fl * 0.40], [s * fw * 0.26, fh * 1.24, -fl * 0.44], fw * 0.055, fw * 0.038, 8, MatQuad::Armor);
+            body.add_sphere(s * fw * 0.26, fh * 1.26, -fl * 0.44, fw * 0.045, fw * 0.045, fw * 0.045, 6, 2, MatQuad::Glow);
+        }
+        if tier2 {
+            // Iconic T2 elevated crown arch & glowing orbital beacons
+            for s in [-1.0f32, 1.0f32] {
+                body.add_limb([s * fw * 0.42, fh * 0.58, -fl * 0.32], [s * fw * 0.46, fh * 1.54, -fl * 0.36], fw * 0.05, fw * 0.03, 6, MatQuad::Primary);
+                body.add_sphere(s * fw * 0.46, fh * 1.58, -fl * 0.36, fw * 0.08, fw * 0.08, fw * 0.08, 8, 3, MatQuad::Glow);
             }
         }
         let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
 
-        // Sweeping overhead fabrication gantry bridge (`gantry` glides smoothly along Z while producing!)
+        // Sweeping overhead fabrication gantry carriage (`gantry` glides smoothly along Z while producing!)
         let mut gantry = MeshBuilder::new();
-        gantry.add_prism(0.0, fh * 0.84, fh * 1.04, 0.0, fw * 0.84, fl * 0.16, fw * 0.78, fl * 0.12, 0.0, MatQuad::Armor);
-        gantry.add_box(0.0, fh * 0.80, 0.0, fw * 0.44, 0.22, fl * 0.08, MatQuad::Glow);
+        gantry.add_prism(0.0, fh * 0.86, fh * 0.98, 0.0, fw * 0.72, fl * 0.10, fw * 0.66, fl * 0.08, 0.0, MatQuad::Armor);
+        gantry.add_box(0.0, fh * 0.84, 0.0, fw * 0.40, 0.18, fl * 0.05, MatQuad::Glow);
         for s in [-1.0f32, 1.0f32] {
-            gantry.add_limb([s * fw * 0.22, fh * 0.80, 0.0], [s * fw * 0.14, fh * 0.46, 0.0], 0.35, 0.22, 6, MatQuad::Secondary);
-            gantry.add_sphere(s * fw * 0.14, fh * 0.42, 0.0, 0.34, 0.34, 0.34, 6, 2, MatQuad::Glow);
+            gantry.add_limb([s * fw * 0.20, fh * 0.84, 0.0], [s * fw * 0.12, fh * 0.46, 0.0], 0.30, 0.18, 6, MatQuad::Secondary);
+            gantry.add_sphere(s * fw * 0.12, fh * 0.42, 0.0, 0.32, 0.32, 0.32, 6, 2, MatQuad::Glow);
         }
         sc.add_node("gantry", Some(body_idx), [0.0, 0.0, 0.0], gantry);
         return sc;
@@ -1526,7 +1546,8 @@ pub fn write_png(path: &Path, w: u32, h: u32, rgba: &[u8]) -> Result<(), String>
     writer.write_image_data(rgba).map_err(|e| e.to_string())
 }
 
-/// Build an organic multi-tiered craggy rock cliff cluster instead of a plain smooth dome.
+/// Build a true sculpted jagged alpine rock cliff cluster using displaced polyhedral ridges
+/// (zero flat-topped cylinder stacks!).
 fn build_craggy_rock(seed: u64, scale_x: f32, scale_y: f32, scale_z: f32) -> MeshBuilder {
     let mut m = MeshBuilder::new();
     let mut s = seed;
@@ -1534,18 +1555,55 @@ fn build_craggy_rock(seed: u64, scale_x: f32, scale_y: f32, scale_z: f32) -> Mes
         s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         ((s >> 33) as f32) / (u32::MAX as f32)
     };
-    // Central stratified crag spire + 5 irregular shoulder outcrops
-    m.add_frustum(0.0, 0.0, -0.5, scale_y * 0.42, scale_x * 0.95, scale_x * 0.72, 7, MatQuad::Armor);
-    m.add_frustum(0.3, -0.2, scale_y * 0.38, scale_y * 0.88, scale_x * 0.68, scale_x * 0.32, 6, MatQuad::Secondary);
-    m.add_frustum(0.5, -0.3, scale_y * 0.82, scale_y * 1.08, scale_x * 0.30, 0.3, 5, MatQuad::Primary);
-    for k in 0..5 {
-        let a = k as f32 * (TAU / 5.0) + next_f() * 0.5;
-        let dist = scale_x * (0.42 + next_f() * 0.30);
-        let cx = a.cos() * dist;
-        let cz = a.sin() * dist * (scale_z / scale_x.max(1.0));
-        let rh = scale_y * (0.36 + next_f() * 0.42);
-        let rr = scale_x * (0.34 + next_f() * 0.24);
-        m.add_frustum(cx, cz, -0.4, rh, rr, rr * 0.42, 6, if k % 2 == 0 { MatQuad::Armor } else { MatQuad::Secondary });
+    let add_boulder = |m: &mut MeshBuilder, cx: f32, cz: f32, rx: f32, ry: f32, rz: f32, ph: f32, q: MatQuad| {
+        let segs = 9usize;
+        let rings = 4usize;
+        let pt = |r_i: usize, a_i: usize| -> [f32; 3] {
+            let t = (r_i as f32 / rings as f32) * (PI * 0.5);
+            let a = (a_i as f32 / segs as f32) * TAU + r_i as f32 * 0.32;
+            let (st, ct) = t.sin_cos();
+            // Multi-frequency angular crag displacement for authentic faceted alpine granite
+            let crag = 0.78
+                + 0.26 * (a * 3.0 + ph).sin()
+                + 0.14 * (a * 5.0 - ph * 1.7 + t * 2.5).cos()
+                + 0.10 * (t * 4.0 + a * 2.0).sin();
+            let flat_crest = if r_i == rings { 0.88 } else { 1.0 };
+            let px = cx + a.cos() * ct * rx * crag;
+            let pz = cz + a.sin() * ct * rz * crag;
+            let py = (st * ry * (0.85 + 0.22 * (a * 2.0 + ph).cos()) * flat_crest) - 0.35;
+            [px, py, pz]
+        };
+        let peak = [cx + (ph).cos() * rx * 0.14, ry * 1.02, cz + (ph).sin() * rz * 0.14];
+        for r_i in 0..rings {
+            for i in 0..segs {
+                let p00 = pt(r_i, i);
+                let p10 = pt(r_i, (i + 1) % segs);
+                if r_i + 1 == rings {
+                    m.push_tri(p00, peak, p10, q);
+                } else {
+                    let p01 = pt(r_i + 1, i);
+                    let p11 = pt(r_i + 1, (i + 1) % segs);
+                    m.push_quad_auto(p00, p01, p11, p10, q);
+                }
+            }
+        }
+    };
+    // Primary sculpted granite peak + 4 nested asymmetric boulder outcrops
+    add_boulder(&mut m, 0.0, 0.0, scale_x * 0.94, scale_y * 1.05, scale_z * 0.90, next_f() * TAU, MatQuad::Secondary);
+    for k in 0..4 {
+        let a = k as f32 * (TAU / 4.0) + next_f() * 0.65;
+        let dist = scale_x * (0.42 + next_f() * 0.26);
+        let q = if k % 2 == 0 { MatQuad::Armor } else { MatQuad::Primary };
+        add_boulder(
+            &mut m,
+            a.cos() * dist,
+            a.sin() * dist * (scale_z / scale_x.max(1.0)),
+            scale_x * (0.44 + next_f() * 0.20),
+            scale_y * (0.48 + next_f() * 0.38),
+            scale_z * (0.42 + next_f() * 0.20),
+            next_f() * TAU,
+            q,
+        );
     }
     m
 }
@@ -1574,24 +1632,43 @@ fn generate_props(out_dir: &Path) -> Result<(), String> {
         write_png(&tex_dir.join(format!("{name}.png")), 64, 64, &rgba)
     };
 
-    prop_tex("pine", [82, 56, 36], [38, 86, 44])?;
-    prop_tex("palm", [108, 82, 52], [58, 124, 46])?;
-    prop_tex("cactus", [52, 108, 56], [76, 138, 72])?;
-    prop_tex("basalt", [52, 46, 48], [186, 82, 34])?;
-    prop_tex("crystal", [132, 198, 232], [198, 240, 255])?;
-    prop_tex("rock_earth", [92, 96, 90], [126, 128, 120])?;
-    prop_tex("rock_lava", [44, 38, 40], [160, 62, 24])?;
-    prop_tex("rock_ice", [144, 172, 198], [218, 236, 250])?;
-    prop_tex("rock_moon", [104, 106, 114], [142, 144, 152])?;
+    prop_tex("pine", [86, 56, 36], [34, 92, 42])?;
+    prop_tex("palm", [112, 84, 52], [54, 130, 44])?;
+    prop_tex("cactus", [50, 112, 54], [78, 144, 70])?;
+    prop_tex("basalt", [48, 42, 44], [194, 84, 32])?;
+    prop_tex("crystal", [126, 202, 238], [202, 244, 255])?;
+    prop_tex("rock_earth", [78, 76, 70], [134, 130, 118])?;
+    prop_tex("rock_lava", [40, 34, 36], [168, 62, 22])?;
+    prop_tex("rock_ice", [138, 170, 202], [220, 238, 252])?;
+    prop_tex("rock_moon", [98, 100, 108], [146, 148, 156])?;
 
-    // Pine tree: tapered bark trunk + 4 rich layered evergreen tiers
+    // Lush organic pine tree: warm cedar trunk + 5 staggered 10-point star-frond evergreen bough tiers!
     let mut sc = SceneBuilder::new();
     let mut m = MeshBuilder::new();
-    m.add_frustum(0.0, 0.0, 0.0, 3.8, 0.55, 0.28, 6, MatQuad::Secondary);
-    m.add_frustum(0.0, 0.0, 2.2, 5.4, 2.7, 0.65, 7, MatQuad::Primary);
-    m.add_frustum(0.0, 0.0, 4.2, 7.4, 2.1, 0.48, 7, MatQuad::Primary);
-    m.add_frustum(0.0, 0.0, 6.2, 9.2, 1.5, 0.30, 7, MatQuad::Primary);
-    m.add_frustum(0.0, 0.0, 8.0, 10.6, 0.9, 0.06, 6, MatQuad::Primary);
+    m.add_frustum(0.0, 0.0, 0.0, 4.2, 0.52, 0.22, 6, MatQuad::Secondary);
+    let tiers: &[(f32, f32, f32, f32)] = &[
+        (2.0, 5.0, 3.1, 0.0),
+        (3.8, 6.8, 2.55, 0.35),
+        (5.5, 8.4, 2.00, 0.72),
+        (7.1, 9.8, 1.42, 1.10),
+        (8.6, 11.2, 0.85, 1.48),
+    ];
+    for &(y0, y1, rad, rot) in tiers {
+        let pts = 10usize;
+        let tip = [0.0, y1, 0.0];
+        for i in 0..pts {
+            let a0 = rot + (i as f32 / pts as f32) * TAU;
+            let a1 = rot + ((i + 1) as f32 / pts as f32) * TAU;
+            let r0 = rad * if i % 2 == 0 { 1.0 } else { 0.62 };
+            let r1 = rad * if (i + 1) % 2 == 0 { 1.0 } else { 0.62 };
+            let droop0 = if i % 2 == 0 { -0.35 } else { 0.15 };
+            let droop1 = if (i + 1) % 2 == 0 { -0.35 } else { 0.15 };
+            let p0 = [a0.cos() * r0, y0 + droop0, a0.sin() * r0];
+            let p1 = [a1.cos() * r1, y0 + droop1, a1.sin() * r1];
+            m.push_tri(p0, p1, tip, MatQuad::Primary);
+            m.push_tri([0.0, y0 + 0.1, 0.0], p1, p0, MatQuad::Armor);
+        }
+    }
     sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
     sc.write_glb(&props_dir.join("pine_tree.glb"), "../../textures/props/pine.png")?;
 

@@ -759,7 +759,7 @@ fn bake_flat(
     let nb = style.biomes.len();
     let g = 256usize;
     let lava = style.liquid == Liquid::Lava;
-    let mut grid = vec![0f32; (g + 1) * (g + 1) * (nb + 2)];
+    let mut grid = vec![0f32; (g + 1) * (g + 1) * (nb + 3)];
     let mut w = Vec::new();
     for j in 0..=g {
         let pz = (j as f32 / g as f32 * 2.0 - 1.0) * hz;
@@ -768,14 +768,22 @@ fn bake_flat(
             let p = Vec3::new(px, 0.0, pz);
             let sd = shore(p);
             style.weights(p, sd, &mut w);
-            let k = (j * (g + 1) + i) * (nb + 2);
+            let k = (j * (g + 1) + i) * (nb + 3);
             grid[k..k + nb].copy_from_slice(&w);
             let edge_x = smooth(HALF_X, HALF_X + SKIRT * 0.85, px.abs());
             let edge_z = smooth(HALF_Z, HALF_Z + SKIRT * 0.85, pz.abs());
-            let rim_dark = 1.0 - 0.55 * edge_x.max(edge_z);
-            grid[k + nb] = (1.0 + 0.12 * sym(p, 180.0, 3, 90)) * rim_dark;
+            let rim_dark = 1.0 - 0.62 * edge_x.max(edge_z);
+            let hill = sym(p, 165.0, 4, 90);
+            let fine = sym(p, 42.0, 2, 131);
+            grid[k + nb] = (1.0 + 0.20 * hill + 0.08 * fine) * rim_dark;
             grid[k + nb + 1] = if lava {
                 1.0 - smooth(-2.0, 16.0, sd)
+            } else {
+                0.0
+            };
+            // Coastal beach / wet shoreline band around lakes on temperate worlds
+            grid[k + nb + 2] = if !lava && style.liquid == Liquid::Water {
+                (1.0 - smooth(2.0, 18.0, sd)).clamp(0.0, 1.0)
             } else {
                 0.0
             };
@@ -787,8 +795,8 @@ fn bake_flat(
         let (i, j) = ((x as usize).min(g - 1), (y as usize).min(g - 1));
         let (fx, fy) = (x - i as f32, y - j as f32);
         out.clear();
-        for c in 0..nb + 2 {
-            let at = |i: usize, j: usize| grid[(j * (g + 1) + i) * (nb + 2) + c];
+        for c in 0..nb + 3 {
+            let at = |i: usize, j: usize| grid[(j * (g + 1) + i) * (nb + 3) + c];
             let top = at(i, j) + (at(i + 1, j) - at(i, j)) * fx;
             let bot = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * fx;
             out.push(top + (bot - top) * fy);
@@ -799,6 +807,7 @@ fn bake_flat(
         for x in 0..res {
             let u = (x as f32 + 0.5) / res as f32;
             field_at(u, v, &mut w);
+            let beach = w.pop().unwrap_or(0.0);
             let scorch = w.pop().unwrap_or(0.0);
             let tone = w.pop().unwrap_or(1.0) * (1.0 - 0.85 * scorch);
             let (tu, tv) = (u * rep_x, v * rep_z);
@@ -826,6 +835,15 @@ fn bake_flat(
                     let (nx, ny) = t.normal(tu, tv);
                     n[0] += nx * wb;
                     n[1] += ny * wb;
+                }
+            }
+            if beach > 0.01 {
+                // Warm coastal sand tapering to darker damp shoreline pebbles near water
+                let wet = ((beach - 0.55) / 0.45).clamp(0.0, 1.0);
+                let sand = [0.46 - 0.16 * wet, 0.40 - 0.14 * wet, 0.28 - 0.09 * wet];
+                let blend = beach * 0.82;
+                for i in 0..3 {
+                    c[i] = c[i] * (1.0 - blend) + sand[i] * blend;
                 }
             }
             let k = (y * res + x) * 3;

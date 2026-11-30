@@ -724,7 +724,7 @@ fn draw_strategic_icons(
     let (right, up) = (cam.right().as_vec3(), cam.up().as_vec3());
     let world = &pb.replayer.world;
     let frac = pb.acc.clamp(0.0, 1.0);
-    let icon_half = (rig.distance * 0.016).clamp(3.2, 22.0);
+    let icon_half = (rig.distance * 0.0115).clamp(2.8, 13.5);
 
     let mut groups: HashMap<String, Vec<([Vec3; 4], [f32; 4])>> = HashMap::new();
     for e in &world.entities {
