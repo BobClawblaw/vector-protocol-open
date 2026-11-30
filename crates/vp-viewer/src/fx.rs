@@ -940,36 +940,42 @@ impl Effects {
         }
     }
 
-    /// Spawn a procedural projectile impact flash and smoke/ember puff at `pos`.
+    /// Spawn a procedural projectile impact flash, armor sparks, and smoke/ember puff at `pos`.
     pub fn impact(&mut self, pos: Vec3, splash: f32, team: usize) {
         let (up, _, _) = crate::planet::frame(pos);
         if splash > 0.5 {
             let scale = (splash / 14.0).clamp(0.45, 1.5);
+            self.fireball_puff(pos + up * 0.8, 0.85 * scale);
             for k in 0..4 {
                 let a = k as f32 * 1.57 + pos.x * 0.3;
                 let off = Vec3::new(a.cos(), 0.4, a.sin()) * (1.2 * scale);
                 self.trail_puff(pos + off, true, team);
             }
+            for _ in 0..3 {
+                self.debris_shard(pos + up * 0.8, 12.0 * scale, team);
+            }
             self.push_flash(
                 pos + up * 2.0,
                 Color::srgb(1.0, 0.65, 0.25),
-                420_000.0 * scale,
-                48.0 * scale,
+                480_000.0 * scale,
+                52.0 * scale,
                 0.35,
             );
         } else {
+            self.weld_spark(pos + up * 0.5, team);
             self.trail_puff(pos + up * 0.6, false, team);
             self.push_flash(
                 pos + up * 1.2,
                 Color::srgb(1.0, 0.72, 0.35),
-                120_000.0,
-                22.0,
+                140_000.0,
+                24.0,
                 0.16,
             );
         }
     }
 
-    /// Spawn a procedural explosion flash and billowing smoke cloud when a unit dies.
+    /// Spawn a multi-stage volumetric fireball, billowing smoke column, and bouncing
+    /// molten armor debris shards when a unit or structure explodes!
     pub fn death_fallback(
         &mut self,
         pos: Vec3,
@@ -978,24 +984,77 @@ impl Effects {
         team: usize,
     ) {
         let (up, _, _) = crate::planet::frame(pos);
-        let (puffs, sparks, spread, peak, range, life) = if is_commander {
-            (22, 18, 7.5, 3_200_000.0, 185.0, 1.4)
+        let (puffs, shards, fireballs, spread, peak, range, life) = if is_commander {
+            (28, 30, 8, 9.5, 4_200_000.0, 220.0, 1.8)
         } else if big_structure {
-            (11, 10, 3.8, 1_150_000.0, 95.0, 0.72)
+            (14, 16, 4, 4.4, 1_450_000.0, 110.0, 0.85)
         } else {
-            (5, 5, 1.6, 420_000.0, 48.0, 0.42)
+            (6, 7, 2, 1.8, 480_000.0, 52.0, 0.45)
         };
+        // Stage 1: Blazing multi-core expanding fireballs
+        for k in 0..fireballs {
+            let a = k as f32 * (std::f32::consts::TAU / fireballs as f32) + pos.x * 0.17;
+            let r = if k == 0 { 0.0 } else { spread * 0.45 };
+            let f_scale = if is_commander { 2.4 } else if big_structure { 1.45 } else { 0.9 };
+            self.fireball_puff(pos + Vec3::new(a.cos() * r, 0.8 + k as f32 * 0.65, a.sin() * r), f_scale);
+        }
+        // Stage 2: Billowing dark explosion smoke cloud
         for k in 0..puffs {
             let a = k as f32 * (std::f32::consts::TAU / puffs as f32) + pos.z * 0.2;
-            let off = Vec3::new(a.cos() * spread, 0.5 + (k % 3) as f32 * 0.9, a.sin() * spread);
-            self.trail_puff(pos + off, true, team);
+            let off = Vec3::new(a.cos() * spread, 0.6 + (k % 4) as f32 * 1.1, a.sin() * spread);
+            self.dark_smoke(pos + off, if is_commander { 2.2 } else if big_structure { 1.35 } else { 0.85 });
         }
-        for k in 0..sparks {
-            let a = k as f32 * (std::f32::consts::TAU / sparks as f32) + pos.x * 0.37;
-            let off = Vec3::new(a.cos() * (spread * 0.65), 1.2 + (k % 4) as f32 * 0.55, a.sin() * (spread * 0.65));
-            self.weld_spark(pos + off, team);
+        // Stage 3: Arcing molten armor debris shards that bounce off the terrain!
+        let v_spd = if is_commander { 32.0 } else if big_structure { 22.0 } else { 14.0 };
+        for _ in 0..shards {
+            self.debris_shard(pos + up * 1.4, v_spd, team);
         }
-        self.push_flash(pos + up * 3.0, Color::srgb(1.0, 0.62, 0.22), peak, range, life);
+        self.push_flash(pos + up * 3.5, Color::srgb(1.0, 0.66, 0.24), peak, range, life);
+    }
+
+    /// Emit a blazing multi-stage expanding fireball puff (white-hot -> molten orange -> ember).
+    pub fn fireball_puff(&mut self, pos: Vec3, scale: f32) {
+        if self.trails.len() >= 3600 {
+            return;
+        }
+        let seed = pos.x * 3.7 + pos.z * 6.1 + self.trails.len() as f32 * 1.3;
+        self.trails.push(Particle {
+            pos,
+            vel: Vec3::new((seed * 2.1).sin() * 1.5, 4.2 * scale, (seed * 1.7).cos() * 1.5),
+            age: 0.0,
+            life: 0.62 * scale.clamp(0.7, 1.8),
+            size: Vec2::splat(3.4 * scale),
+            rot: seed % std::f32::consts::TAU,
+            spin: 1.4,
+            cell: 0,
+            // axis.0 = (1.0, 1.0, 0.0) tags a volumetric additive multi-stage fireball!
+            axis: (Vec3::new(1.0, 1.0, 0.0), Vec3::Y),
+            owed: 0.0,
+        });
+    }
+
+    /// Emit a gravity-arcing, ground-bouncing molten armor debris shard.
+    pub fn debris_shard(&mut self, pos: Vec3, speed: f32, team: usize) {
+        if self.trails.len() >= 3600 {
+            return;
+        }
+        let seed = pos.x * 17.3 + pos.z * 11.7 + self.trails.len() as f32 * 4.31;
+        let a = seed % std::f32::consts::TAU;
+        let h_spd = speed * (0.35 + (seed * 2.7).sin().abs() * 0.75);
+        let v_spd = speed * (0.55 + (seed * 1.9).cos().abs() * 0.65);
+        self.trails.push(Particle {
+            pos,
+            vel: Vec3::new(a.cos() * h_spd, v_spd, a.sin() * h_spd),
+            age: 0.0,
+            life: 0.85 + (seed * 3.3).sin().abs() * 0.55,
+            size: Vec2::splat(0.95),
+            rot: a,
+            spin: 7.0,
+            cell: team as u32,
+            // axis.0.z > 0.5 tags a ballistic gravity-arcing bouncing debris shard!
+            axis: (Vec3::new(0.0, 0.0, 1.0), Vec3::Y),
+            owed: 0.0,
+        });
     }
 
     /// Emit bright incandescent welding sparks for nano-lathe construction & heavy explosions.
@@ -1420,7 +1479,20 @@ fn simulate(time: Res<Time>, rate: Res<crate::skin::AnimationRate>, mut fx: ResM
     });
     fx.trails.retain_mut(|p| {
         p.age += dt;
-        p.pos += p.vel * dt;
+        if p.axis.0.z > 0.5 {
+            // Ballistic gravity & terrain bounce for molten explosion debris shards!
+            p.vel.y -= 28.0 * dt;
+            p.pos += p.vel * dt;
+            let floor = crate::terrain::relief(p.pos) + 0.35;
+            if p.pos.y < floor {
+                p.pos.y = floor;
+                p.vel.y = p.vel.y.abs() * 0.42;
+                p.vel.x *= 0.72;
+                p.vel.z *= 0.72;
+            }
+        } else {
+            p.pos += p.vel * dt;
+        }
         p.rot += p.spin * dt;
         p.age < p.life
     });
@@ -1735,9 +1807,24 @@ fn draw(
                 continue;
             }
             let l = (p.age / p.life).clamp(0.0, 1.0);
-            let is_missile = p.axis.0.x > 0.5;
-            let is_dark_smoke = p.axis.0.y > 0.5;
-            let (tex, blend, r, col) = if is_dark_smoke {
+            let is_fireball = p.axis.0.x > 0.5 && p.axis.0.y > 0.5;
+            let is_debris = p.axis.0.z > 0.5;
+            let is_missile = p.axis.0.x > 0.5 && !is_fireball;
+            let is_dark_smoke = p.axis.0.y > 0.5 && !is_fireball;
+            let (tex, blend, r, col) = if is_fireball {
+                // Multi-stage expanding fireball: white-hot core -> molten orange -> glowing ember
+                let rad = p.size.x * (0.45 + 1.65 * l.sqrt());
+                let a = (1.0 - l).powf(1.5) * 0.92;
+                let hot = (1.0 - l * 2.2).max(0.0);
+                let c = [2.6 + hot * 2.2, 1.05 + hot * 2.4, 0.18 + hot * 2.0, a];
+                (softdot.clone(), Blend::Add, rad, c)
+            } else if is_debris {
+                // Blazing molten orange-gold arcing armor fragment
+                let rad = p.size.x * (1.0 - l * 0.45);
+                let a = (1.0 - l).powf(0.8) * 0.95;
+                let c = [3.0, 1.65 - l * 0.9, 0.35, a];
+                (softdot.clone(), Blend::Add, rad, c)
+            } else if is_dark_smoke {
                 let rad = p.size.x * (0.65 + 2.3 * l);
                 let a = (1.0 - l).powf(1.35) * 0.48 * (l * 5.0).min(1.0);
                 let ember = (1.0 - l * 4.5).max(0.0);

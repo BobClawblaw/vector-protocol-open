@@ -515,6 +515,7 @@ impl SceneBuilder {
                 let mut norm_bytes = Vec::with_capacity(m.norm.len() * 12);
                 let mut tan_bytes = Vec::with_capacity(m.norm.len() * 16);
                 let mut uv_bytes = Vec::with_capacity(m.uv.len() * 8);
+                let mut col_bytes = Vec::with_capacity(m.pos.len() * 16);
                 let mut idx_bytes = Vec::with_capacity(m.idx.len() * 4);
                 let mut min_p = [f32::INFINITY; 3];
                 let mut max_p = [f32::NEG_INFINITY; 3];
@@ -524,6 +525,68 @@ impl SceneBuilder {
                         max_p[k] = max_p[k].max(p[k]);
                         pos_bytes.extend_from_slice(&p[k].to_le_bytes());
                     }
+                }
+                let span_y = (max_p[1] - min_p[1]).max(0.5);
+                let diag = ((max_p[0] - min_p[0]).powi(2)
+                    + (max_p[1] - min_p[1]).powi(2)
+                    + (max_p[2] - min_p[2]).powi(2))
+                .sqrt()
+                .max(1.0);
+                let ao_rad = (diag * 0.24).clamp(0.8, 7.5);
+                let ao_rad2 = ao_rad * ao_rad;
+                let vcount = m.pos.len();
+                let step = (vcount / 160).max(1);
+                for vi in 0..vcount {
+                    let p = m.pos[vi];
+                    let n = m.norm[vi];
+                    let uv = m.uv[vi];
+                    // Keep glowing emissive plasma/visor quadrant at full 1.0 luminance!
+                    let is_glow = uv[0] > 0.5 && uv[1] > 0.5;
+                    let ao = if is_glow {
+                        1.0f32
+                    } else {
+                        // 1. Ground-contact darkening near mesh foot/base
+                        let h_t = ((p[1] - min_p[1]) / span_y).clamp(0.0, 1.0);
+                        let ground_ao = 0.72 + 0.28 * (h_t * 2.2).clamp(0.0, 1.0);
+                        // 2. Underbelly sky-hemisphere occlusion
+                        let hemi_ao = 0.76 + 0.24 * (n[1] * 0.5 + 0.5).clamp(0.0, 1.0);
+                        // 3. Analytical spatial cavity self-occlusion against nearby vertices
+                        let mut occ = 0.0f32;
+                        let mut samples = 0.0f32;
+                        let mut j = vi % step;
+                        while j < vcount {
+                            if j != vi {
+                                let q = m.pos[j];
+                                let dx = q[0] - p[0];
+                                let dy = q[1] - p[1];
+                                let dz = q[2] - p[2];
+                                let d2 = dx * dx + dy * dy + dz * dz;
+                                if d2 > 1e-4 && d2 < ao_rad2 {
+                                    let d = d2.sqrt();
+                                    let front = (dx * n[0] + dy * n[1] + dz * n[2]) / d;
+                                    if front > 0.14 {
+                                        occ += front * (1.0 - d / ao_rad);
+                                    }
+                                    samples += 1.0;
+                                }
+                            }
+                            j += step;
+                        }
+                        let cavity = if samples > 0.0 {
+                            (1.0 - (occ / (samples * 0.45 + 2.5)).clamp(0.0, 0.42)).clamp(0.58, 1.0)
+                        } else {
+                            1.0
+                        };
+                        (ground_ao * hemi_ao * cavity).clamp(0.48, 1.0)
+                    };
+                    // Subtle cool-shadow tint in occluded cavities for AAA photographic depth
+                    let r = ao * (0.97 + 0.03 * ao);
+                    let g = ao * (0.98 + 0.02 * ao);
+                    let b = (ao * 1.03).min(1.0);
+                    col_bytes.extend_from_slice(&r.to_le_bytes());
+                    col_bytes.extend_from_slice(&g.to_le_bytes());
+                    col_bytes.extend_from_slice(&b.to_le_bytes());
+                    col_bytes.extend_from_slice(&1.0f32.to_le_bytes());
                 }
                 for n in &m.norm {
                     for k in 0..3 {
@@ -548,6 +611,7 @@ impl SceneBuilder {
                 let bv_norm = push_bytes(&mut bin, &mut buffer_views, &norm_bytes, 34962);
                 let bv_tan = push_bytes(&mut bin, &mut buffer_views, &tan_bytes, 34962);
                 let bv_uv = push_bytes(&mut bin, &mut buffer_views, &uv_bytes, 34962);
+                let bv_col = push_bytes(&mut bin, &mut buffer_views, &col_bytes, 34962);
                 let bv_idx = push_bytes(&mut bin, &mut buffer_views, &idx_bytes, 34963);
 
                 let acc_pos = accessors.len();
@@ -570,6 +634,11 @@ impl SceneBuilder {
                     "bufferView": bv_uv, "componentType": 5126, "count": m.uv.len(),
                     "type": "VEC2"
                 }));
+                let acc_col = accessors.len();
+                accessors.push(json!({
+                    "bufferView": bv_col, "componentType": 5126, "count": m.pos.len(),
+                    "type": "VEC4"
+                }));
                 let acc_idx = accessors.len();
                 accessors.push(json!({
                     "bufferView": bv_idx, "componentType": 5125, "count": m.idx.len(),
@@ -580,7 +649,7 @@ impl SceneBuilder {
                 meshes_json.push(json!({
                     "name": node.name,
                     "primitives": [{
-                        "attributes": { "POSITION": acc_pos, "NORMAL": acc_norm, "TANGENT": acc_tan, "TEXCOORD_0": acc_uv },
+                        "attributes": { "POSITION": acc_pos, "NORMAL": acc_norm, "TANGENT": acc_tan, "TEXCOORD_0": acc_uv, "COLOR_0": acc_col },
                         "indices": acc_idx,
                         "material": 0
                     }]
@@ -1705,6 +1774,8 @@ fn generate_props(out_dir: &Path) -> Result<(), String> {
     prop_tex("rock_lava", [40, 34, 36], [168, 62, 22])?;
     prop_tex("rock_ice", [138, 170, 202], [220, 238, 252])?;
     prop_tex("rock_moon", [98, 100, 108], [146, 148, 156])?;
+    prop_tex("boulder", [74, 78, 76], [126, 130, 124])?;
+    prop_tex("reeds", [46, 86, 36], [108, 138, 52])?;
 
     // Lush organic pine tree: warm cedar trunk + 5 staggered 10-point star-frond evergreen bough tiers!
     let mut sc = SceneBuilder::new();
@@ -1768,6 +1839,31 @@ fn generate_props(out_dir: &Path) -> Result<(), String> {
     m.add_frustum(-1.4, -0.9, 0.0, 4.4, 1.1, 0.3, 6, MatQuad::Primary);
     sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
     sc.write_glb(&props_dir.join("basalt_spire.glb"), "../../textures/props/basalt.png")?;
+
+    // Weathered granite foothill boulder cluster (smooth natural spheres squashed asymmetrically)
+    let mut sc = SceneBuilder::new();
+    let mut m = MeshBuilder::new();
+    m.add_dome(0.0, -0.35, 0.0, 2.6, 1.85, 2.2, 10, 4, MatQuad::Secondary);
+    m.add_dome(1.9, -0.30, 1.1, 1.55, 1.15, 1.35, 8, 3, MatQuad::Primary);
+    m.add_dome(-1.6, -0.25, -0.9, 1.25, 0.90, 1.45, 8, 3, MatQuad::Armor);
+    sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
+    sc.write_glb(&props_dir.join("smooth_boulder.glb"), "../../textures/props/boulder.png")?;
+
+    // Coastal reeds & highland grass clump (lush arched blades around lake shorelines)
+    let mut sc = SceneBuilder::new();
+    let mut m = MeshBuilder::new();
+    for k in 0..9 {
+        let a = k as f32 * (TAU / 9.0) + (k % 3) as f32 * 0.21;
+        let r0 = 0.35 + (k % 3) as f32 * 0.32;
+        let h = 2.2 + (k % 4) as f32 * 0.65;
+        let bx = a.cos() * r0;
+        let bz = a.sin() * r0;
+        let tx = a.cos() * (r0 + 0.95);
+        let tz = a.sin() * (r0 + 0.95);
+        m.add_limb([bx, 0.0, bz], [tx, h, tz], 0.16, 0.04, 4, if k % 2 == 0 { MatQuad::Primary } else { MatQuad::Secondary });
+    }
+    sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
+    sc.write_glb(&props_dir.join("shore_reeds.glb"), "../../textures/props/reeds.png")?;
 
     // Cryo crystal cluster
     let mut sc = SceneBuilder::new();

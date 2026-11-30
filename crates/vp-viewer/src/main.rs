@@ -545,6 +545,34 @@ struct CatchUpBtn;
 struct CatchUpLabel;
 #[derive(Component)]
 struct TimelineFill;
+#[derive(Component)]
+struct UplinkPip(usize);
+#[derive(Component)]
+struct TugBarCyan;
+#[derive(Component)]
+struct HudToastBox;
+#[derive(Component)]
+struct HudToastText;
+
+#[derive(Default)]
+struct BroadcastMilestones {
+    last_tick: u32,
+    barrier_announced: bool,
+    t2_announced: [bool; 2],
+    uplink_owners: Vec<Option<u8>>,
+    cmd_alert_tick: [u32; 2],
+    toast_msg: String,
+    toast_color: Color,
+    toast_ttl: f32,
+}
+
+impl BroadcastMilestones {
+    fn push(&mut self, msg: String, col: Color) {
+        self.toast_msg = msg;
+        self.toast_color = col;
+        self.toast_ttl = 3.2;
+    }
+}
 
 #[allow(clippy::too_many_arguments)]
 fn setup(
@@ -864,14 +892,18 @@ fn setup(
     spawn_hud(&mut commands);
 }
 
-/// Keep atmospheric haze gentle & far on the flat battlefield so zoomed-out
-/// strategic overviews remain razor-sharp edge-to-edge.
+/// Subtle planetary aerial perspective on close/medium shots that melts distant
+/// ridges & map edges into atmospheric golden-azure haze while keeping overviews crisp.
 fn haze(rig: Res<CameraRig>, mut cam: Query<(&Transform, &mut DistanceFog), With<MainCamera>>) {
     for (_t, mut fog) in &mut cam {
-        let start = (rig.distance * 2.2).max(1200.0);
+        let start = if rig.distance > 750.0 {
+            rig.distance * 2.1
+        } else {
+            (rig.distance * 1.45).max(520.0)
+        };
         fog.falloff = FogFalloff::Linear {
             start,
-            end: start * 3.5,
+            end: start * 3.1,
         };
     }
 }
@@ -885,26 +917,130 @@ fn text(s: &str, size: f32, color: Color) -> (Text, TextFont, TextColor) {
 }
 
 fn spawn_hud(commands: &mut Commands) {
-    let panel_bg = BackgroundColor(Color::srgba(0.01, 0.02, 0.04, 0.72));
+    let panel_bg = BackgroundColor(Color::srgba(0.014, 0.024, 0.050, 0.80));
+    let glass_border = BorderColor::all(Color::srgba(0.32, 0.46, 0.64, 0.42));
+
+    // Sleek AAA Esports Top Broadcast Scoreboard: clock + 5 Uplink pips + Army Tug-of-War Bar!
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
-            top: px(12),
+            top: px(10),
             left: percent(50),
-            margin: UiRect::left(px(-230)),
-            width: px(460),
-            justify_content: JustifyContent::Center,
-            padding: UiRect::all(px(6)),
+            margin: UiRect::left(px(-260)),
+            width: px(520),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            row_gap: px(5),
+            padding: UiRect::axes(px(12), px(7)),
+            border: UiRect::all(px(1)),
             ..default()
         },
         panel_bg,
-        children![(HudTop, text("", 18.0, Color::srgb(0.85, 0.9, 1.0)))],
+        glass_border,
+        children![
+            (HudTop, text("", 16.5, Color::srgb(0.90, 0.94, 1.0))),
+            // Row of 5 glowing Uplink control pips + Army Metal Value Tug-of-War Bar
+            (
+                Node {
+                    width: percent(100),
+                    flex_direction: FlexDirection::Row,
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    column_gap: px(10),
+                    ..default()
+                },
+                children![
+                    (
+                        Node {
+                            flex_direction: FlexDirection::Row,
+                            column_gap: px(5),
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                        children![
+                            (
+                                UplinkPip(0),
+                                Node { width: px(12), height: px(12), border: UiRect::all(px(1)), ..default() },
+                                BackgroundColor(Color::srgba(0.45, 0.55, 0.68, 0.55)),
+                                BorderColor::all(Color::srgba(0.8, 0.9, 1.0, 0.45)),
+                            ),
+                            (
+                                UplinkPip(1),
+                                Node { width: px(12), height: px(12), border: UiRect::all(px(1)), ..default() },
+                                BackgroundColor(Color::srgba(0.45, 0.55, 0.68, 0.55)),
+                                BorderColor::all(Color::srgba(0.8, 0.9, 1.0, 0.45)),
+                            ),
+                            (
+                                UplinkPip(2),
+                                Node { width: px(12), height: px(12), border: UiRect::all(px(1)), ..default() },
+                                BackgroundColor(Color::srgba(0.45, 0.55, 0.68, 0.55)),
+                                BorderColor::all(Color::srgba(0.8, 0.9, 1.0, 0.45)),
+                            ),
+                            (
+                                UplinkPip(3),
+                                Node { width: px(12), height: px(12), border: UiRect::all(px(1)), ..default() },
+                                BackgroundColor(Color::srgba(0.45, 0.55, 0.68, 0.55)),
+                                BorderColor::all(Color::srgba(0.8, 0.9, 1.0, 0.45)),
+                            ),
+                            (
+                                UplinkPip(4),
+                                Node { width: px(12), height: px(12), border: UiRect::all(px(1)), ..default() },
+                                BackgroundColor(Color::srgba(0.45, 0.55, 0.68, 0.55)),
+                                BorderColor::all(Color::srgba(0.8, 0.9, 1.0, 0.45)),
+                            ),
+                        ]
+                    ),
+                    // Live Army Metal Value Tug-of-War Bar (Cyan fill vs Amber track)
+                    (
+                        Node {
+                            flex_grow: 1.0,
+                            height: px(8),
+                            border: UiRect::all(px(1)),
+                            overflow: Overflow::clip(),
+                            ..default()
+                        },
+                        BackgroundColor(Color::srgba(1.0, 0.62, 0.12, 0.85)),
+                        BorderColor::all(Color::srgba(0.8, 0.9, 1.0, 0.28)),
+                        children![(
+                            TugBarCyan,
+                            Node {
+                                width: percent(50.0),
+                                height: percent(100.0),
+                                ..default()
+                            },
+                            BackgroundColor(TEAM[0]),
+                        )],
+                    ),
+                ]
+            )
+        ],
     ));
+
+    // Live Milestone Callout Toast Banner (Barrier Drop, T2 Online, Uplink Flip, Commander Critical!)
+    commands.spawn((
+        HudToastBox,
+        Node {
+            position_type: PositionType::Absolute,
+            top: px(72),
+            left: percent(50),
+            margin: UiRect::left(px(-220)),
+            width: px(440),
+            justify_content: JustifyContent::Center,
+            padding: UiRect::axes(px(12), px(5)),
+            border: UiRect::all(px(1)),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.02, 0.04, 0.08, 0.86)),
+        BorderColor::all(Color::srgba(0.4, 0.85, 1.0, 0.75)),
+        Visibility::Hidden,
+        children![(HudToastText, text("", 15.0, Color::WHITE))],
+    ));
+
     commands.spawn((
         CatchUpBtn,
         Node {
             position_type: PositionType::Absolute,
-            top: px(50),
+            top: px(72),
             left: percent(50),
             margin: UiRect::left(px(-145)),
             width: px(290),
@@ -922,37 +1058,48 @@ fn spawn_hud(commands: &mut Commands) {
         let side = if p == 0 {
             Node {
                 left: px(12),
+                border: UiRect {
+                    left: px(4),
+                    top: px(1),
+                    right: px(1),
+                    bottom: px(1),
+                },
                 ..default()
             }
         } else {
             Node {
                 right: px(12),
+                border: UiRect {
+                    right: px(4),
+                    top: px(1),
+                    left: px(1),
+                    bottom: px(1),
+                },
                 ..default()
             }
         };
         commands.spawn((
             Node {
                 position_type: PositionType::Absolute,
-                top: px(12),
+                top: px(10),
                 width: px(415),
                 padding: UiRect::all(px(10)),
-                border: UiRect::left(px(3)),
                 ..side
             },
             panel_bg,
-            BorderColor::all(team),
-            children![(HudPlayer(p), text("", 15.0, Color::srgb(0.85, 0.9, 1.0)))],
+            BorderColor::all(team.with_alpha(0.85)),
+            children![(HudPlayer(p), text("", 14.5, Color::srgb(0.88, 0.93, 1.0)))],
         ));
     }
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
-            top: percent(40),
+            top: percent(36),
             width: percent(100),
             justify_content: JustifyContent::Center,
             ..default()
         },
-        children![(HudBanner, text("", 54.0, Color::WHITE))],
+        children![(HudBanner, text("", 44.0, Color::WHITE))],
     ));
     commands.spawn((
         HudHelp,
@@ -2078,11 +2225,30 @@ fn hud(
     audio: Res<audio::AudioState>,
     help: Res<HelpVisible>,
     hud_con: Option<Res<hud_consoles::HudConsoles>>,
-    mut top: Query<&mut Text, (With<HudTop>, Without<HudPlayer>, Without<HudBanner>)>,
-    mut players: Query<(&mut Text, &HudPlayer), (Without<HudTop>, Without<HudBanner>)>,
-    mut banner: Query<&mut Text, (With<HudBanner>, Without<HudTop>, Without<HudPlayer>)>,
-    mut help_q: Query<&mut Visibility, With<HudHelp>>,
-    mut fill: Query<&mut Node, With<TimelineFill>>,
+    mut top: Query<
+        &mut Text,
+        (
+            With<HudTop>,
+            Without<HudPlayer>,
+            Without<HudBanner>,
+            Without<HudToastText>,
+        ),
+    >,
+    mut players: Query<
+        (&mut Text, &HudPlayer),
+        (Without<HudTop>, Without<HudBanner>, Without<HudToastText>),
+    >,
+    mut banner: Query<
+        &mut Text,
+        (
+            With<HudBanner>,
+            Without<HudTop>,
+            Without<HudPlayer>,
+            Without<HudToastText>,
+        ),
+    >,
+    mut help_q: Query<&mut Visibility, (With<HudHelp>, Without<HudToastBox>)>,
+    mut fill: Query<&mut Node, (With<TimelineFill>, Without<TugBarCyan>)>,
 ) {
     let world = &pb.replayer.world;
     let secs = world.tick / TICKS_PER_SECOND;
@@ -2090,11 +2256,11 @@ fn hud(
     let state = if let Some(e) = &pb.error {
         format!("REPLAY ERROR: {e}")
     } else if pb.replayer.done() {
-        "finished".into()
+        "FINISHED".into()
     } else if pb.waiting() {
-        format!("LIVE: models deciding window {}", pb.log.windows.len() + 1)
+        format!("LIVE: w{}", pb.log.windows.len() + 1)
     } else if pb.paused {
-        "paused".into()
+        "PAUSED".into()
     } else {
         format!("{}x", pb.speed)
     };
@@ -2110,16 +2276,16 @@ fn hud(
         .count();
     let phase = if world.in_grace() {
         let rem = world.grace_remaining_ticks() / TICKS_PER_SECOND;
-        format!("   BUILD PHASE {:02}:{:02}", rem / 60, rem % 60)
+        format!("  |  BUILD {:02}:{:02}", rem / 60, rem % 60)
     } else if world.domination_ticks[0] > 0 {
         format!(
-            "   DOM CYAN {}/{}s",
+            "  |  DOM CYAN {}/{}s",
             world.domination_ticks[0] / TICKS_PER_SECOND,
             vp_sim::DOMINATION_TICKS / TICKS_PER_SECOND
         )
     } else if world.domination_ticks[1] > 0 {
         format!(
-            "   DOM AMBER {}/{}s",
+            "  |  DOM AMBER {}/{}s",
             world.domination_ticks[1] / TICKS_PER_SECOND,
             vp_sim::DOMINATION_TICKS / TICKS_PER_SECOND
         )
@@ -2128,7 +2294,7 @@ fn hud(
     };
     if let Ok(mut t) = top.single_mut() {
         t.0 = format!(
-            "{:02}:{:02} / {:02}:{:02}   seed {}   w{}   uplinks C:{u0} A:{u1}{phase}   {}{}{}{}",
+            "{:02}:{:02} / {:02}:{:02}  |  SEED {}  w{}  |  UPLINKS {u0}-{u1}{phase}  |  {}{}{}{}",
             secs / 60,
             secs % 60,
             total / 60,
@@ -2136,7 +2302,7 @@ fn hud(
             pb.log.header.seed,
             pb.replayer.windows(),
             state,
-            if rig.director { "   [director]" } else { "" },
+            if rig.director { "  [CAM]" } else { "" },
             fog.label(),
             audio.label()
         );
@@ -2208,10 +2374,27 @@ fn hud(
             .win_reason
             .map(|r| format!(" ({})", r.as_str().to_uppercase()))
             .unwrap_or_default();
+        let p0 = &world.players[0];
+        let p1 = &world.players[1];
+        let summary = format!(
+            "\n{} vs {}  |  DESTROYED {:.0} vs {:.0}  |  BUILT {} vs {}  |  PEAK M/s {:.0} vs {:.0}",
+            seat_label(&pb.log.header.seats[0]),
+            seat_label(&pb.log.header.seats[1]),
+            p0.value_destroyed.to_f64(),
+            p1.value_destroyed.to_f64(),
+            p0.units_built,
+            p1.units_built,
+            p0.peak_metal_income.to_f64(),
+            p1.peak_metal_income.to_f64(),
+        );
         b.0 = match (&world.outcome, pb.replayer.done()) {
-            (Some(Outcome::Win(p)), _) => format!("{} WINS{why}", TEAM_NAME[p.0 as usize]),
-            (Some(Outcome::Draw), _) => format!("DRAW{why}"),
-            (None, true) => "RECORDING ENDS".into(),
+            (Some(Outcome::Win(p)), _) => format!(
+                "{} ({}) WINS{why}{summary}",
+                TEAM_NAME[p.0 as usize],
+                seat_label(&pb.log.header.seats[p.0 as usize]),
+            ),
+            (Some(Outcome::Draw), _) => format!("DRAW{why}{summary}"),
+            (None, true) => format!("RECORDING ENDS{summary}"),
             _ => String::new(),
         };
     }
@@ -2224,6 +2407,110 @@ fn hud(
     }
     if let Ok(mut n) = fill.single_mut() {
         n.width = percent(100.0 * world.tick as f32 / pb.total_ticks() as f32);
+    }
+}
+
+/// Update AAA broadcast Uplink pips, Army Value Tug-of-War Bar, and live Milestone Callout Toasts.
+fn hud_broadcast(
+    time: Res<Time>,
+    pb: Res<Playback>,
+    mut ms: Local<BroadcastMilestones>,
+    mut tug_q: Query<&mut Node, With<TugBarCyan>>,
+    mut pips_q: Query<(&UplinkPip, &mut BackgroundColor)>,
+    mut toast_box: Query<(&mut Visibility, &mut BorderColor), With<HudToastBox>>,
+    mut toast_txt: Query<(&mut Text, &mut TextColor), With<HudToastText>>,
+) {
+    let world = &pb.replayer.world;
+    let dt = time.delta_secs().min(0.1);
+
+    for (UplinkPip(i), mut bg) in &mut pips_q {
+        bg.0 = match world.uplinks.get(*i).and_then(|u| u.owner) {
+            Some(o) if o.0 == 0 => TEAM[0],
+            Some(_) => TEAM[1],
+            None => Color::srgba(0.45, 0.55, 0.68, 0.45),
+        };
+    }
+
+    let mut army_val = [0.0f64; 2];
+    for e in &world.entities {
+        let def = &world.roster.units[e.def];
+        if !def.is_structure && !def.is_commander && !e.under_construction {
+            army_val[e.owner.0 as usize % 2] += def.cost.to_f64();
+        }
+    }
+    let sum_army = (army_val[0] + army_val[1]).max(1.0);
+    let cyan_pct = if army_val[0] + army_val[1] < 1.0 {
+        50.0
+    } else {
+        (army_val[0] / sum_army * 100.0).clamp(4.0, 96.0) as f32
+    };
+    if let Ok(mut n) = tug_q.single_mut() {
+        n.width = percent(cyan_pct);
+    }
+
+    if world.tick < ms.last_tick {
+        *ms = BroadcastMilestones::default();
+    }
+    ms.last_tick = world.tick;
+    if ms.uplink_owners.len() != world.uplinks.len() {
+        ms.uplink_owners = world.uplinks.iter().map(|u| u.owner.map(|o| o.0)).collect();
+    }
+    if !world.in_grace()
+        && !ms.barrier_announced
+        && world.tick >= vp_sim::GRACE_TICKS
+        && world.tick < vp_sim::GRACE_TICKS + 200
+    {
+        ms.barrier_announced = true;
+        ms.push(
+            "COMBAT PHASE: PEACE BARRIER DOWN".into(),
+            Color::srgb(1.0, 0.88, 0.42),
+        );
+    }
+    for (i, u) in world.uplinks.iter().enumerate() {
+        let cur = u.owner.map(|o| o.0);
+        if cur != ms.uplink_owners[i] {
+            ms.uplink_owners[i] = cur;
+            if let Some(o) = cur {
+                let p = o as usize % 2;
+                ms.push(format!("UPLINK #{i} CAPTURED BY {}", TEAM_NAME[p]), TEAM[p]);
+            }
+        }
+    }
+    for e in &world.entities {
+        let d = &world.roster.units[e.def];
+        let p = e.owner.0 as usize % 2;
+        if d.is_factory && d.tier >= 2 && !e.under_construction && !ms.t2_announced[p] {
+            ms.t2_announced[p] = true;
+            ms.push(
+                format!("{}: T2 ADVANCED FACTORY ONLINE", TEAM_NAME[p]),
+                TEAM[p],
+            );
+        }
+        if d.is_commander
+            && e.hp < d.health * vp_sim::Fixed::from_f64(0.55)
+            && world.tick.saturating_sub(ms.cmd_alert_tick[p]) > 360
+        {
+            ms.cmd_alert_tick[p] = world.tick;
+            ms.push(
+                format!("ALERT: {} COMMANDER UNDER HEAVY FIRE!", TEAM_NAME[p]),
+                Color::srgb(1.0, 0.28, 0.24),
+            );
+        }
+    }
+    if ms.toast_ttl > 0.0 {
+        ms.toast_ttl = (ms.toast_ttl - dt).max(0.0);
+    }
+    if let Ok((mut vis, mut border)) = toast_box.single_mut() {
+        if ms.toast_ttl > 0.0 && !pb.replayer.done() && pb.live.is_none() {
+            *vis = Visibility::Inherited;
+            *border = BorderColor::all(ms.toast_color.with_alpha(0.85));
+            if let Ok((mut txt, mut col)) = toast_txt.single_mut() {
+                txt.0 = ms.toast_msg.clone();
+                col.0 = ms.toast_color;
+            }
+        } else {
+            *vis = Visibility::Hidden;
+        }
     }
 }
 
@@ -2810,6 +3097,7 @@ fn main() {
                 haze,
                 planet::fit_shadows,
                 hud,
+                hud_broadcast,
             )
                 .chain(),
         )

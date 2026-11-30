@@ -112,11 +112,12 @@ pub fn band(p: Vec3, salt: u32) -> f32 {
 
 // ---- the ground's shape --------------------------------------------------
 
-/// Where the water, rock and bases are, for relief and biome fields.
+/// Where the water, rock, bases, and Uplinks are, for relief, road trails, and biome fields.
 pub struct Shape {
     lakes: Vec<(Vec3, f32)>,
     rocks: Vec<(Vec3, f32)>,
     starts: Vec<Vec3>,
+    uplinks: Vec<Vec3>,
 }
 
 static SHAPE: OnceLock<Shape> = OnceLock::new();
@@ -139,7 +140,54 @@ pub fn init(map: &vp_sim::map::Map) {
             .iter()
             .map(|&s| crate::planet::to_bevy(s))
             .collect(),
+        uplinks: map
+            .uplinks
+            .iter()
+            .map(|&u| crate::planet::to_bevy(u))
+            .collect(),
     });
+}
+
+fn seg_dist_xz(p: Vec2, a: Vec2, b: Vec2) -> f32 {
+    let ab = b - a;
+    let l2 = ab.length_squared().max(1e-4);
+    let t = ((p - a).dot(ab) / l2).clamp(0.0, 1.0);
+    p.distance(a + ab * t)
+}
+
+/// Natural worn battlefield logistics trail weight in [0, 1] linking bases and Uplinks.
+fn road_trail(p: Vec3, sd: f32) -> f32 {
+    let Some(s) = SHAPE.get() else { return 0.0 };
+    if sd < 10.0 || mountain_height(p) > 6.0 {
+        return 0.0;
+    }
+    let q = Vec2::new(p.x, p.z);
+    // Subtle organic road wobble so trails wind naturally instead of looking laser-straight
+    let wob = Vec2::new(sym(p, 95.0, 2, 521) * 16.0, sym(p, 95.0, 2, 587) * 16.0);
+    let qw = q + wob;
+    let mut best = f32::INFINITY;
+    for &st in &s.starts {
+        let a = Vec2::new(st.x, st.z);
+        for &up in &s.uplinks {
+            let b = Vec2::new(up.x, up.z);
+            // Connect each base to center & its 3 nearest Uplinks
+            if a.distance(b) < 760.0 {
+                best = best.min(seg_dist_xz(qw, a, b));
+            }
+        }
+    }
+    if s.uplinks.len() >= 3 {
+        let c0 = Vec2::new(s.uplinks[0].x, s.uplinks[0].z);
+        for &up in s.uplinks.iter().skip(1) {
+            let b = Vec2::new(up.x, up.z);
+            if c0.distance(b) < 420.0 {
+                best = best.min(seg_dist_xz(qw, c0, b));
+            }
+        }
+    }
+    let core = 1.0 - smooth(8.0, 26.0, best);
+    let grit = 0.65 + 0.35 * sym(p, 28.0, 2, 641);
+    (core * grit * smooth(10.0, 26.0, sd)).clamp(0.0, 0.72)
 }
 
 /// Signed distance on the flat XZ plane from `p` to the nearest shore: negative
@@ -861,12 +909,14 @@ fn bake_flat(
             } else {
                 0.0
             };
-            // Coastal beach / wet shoreline band around lakes on temperate worlds
-            grid[k + nb + 2] = if !lava && style.liquid == Liquid::Water {
+            // Coastal beach / wet shoreline band + worn strategic dirt logistics trails
+            let beach = if !lava && style.liquid == Liquid::Water {
                 (1.0 - smooth(2.0, 18.0, sd)).clamp(0.0, 1.0)
             } else {
                 0.0
             };
+            let trail = if !lava { road_trail(p, sd) * 0.58 } else { 0.0 };
+            grid[k + nb + 2] = beach.max(trail);
         }
     }
     let field_at = |u: f32, v: f32, out: &mut Vec<f32>| {

@@ -339,6 +339,63 @@ pub fn spawn(
             }
         }
     }
+    // Environmental storytelling: weathered granite boulder clusters along mountain feet
+    // and swaying reed clumps along temperate lake shorelines (mirror-symmetric!).
+    let boulder_model = "generated/models/props/smooth_boulder.glb";
+    let reeds_model = "generated/models/props/shore_reeds.glb";
+    let has_reeds = matches!(style.name.as_str(), "earth" | "tropical");
+    for (i, c) in flat_lattice(30.0) {
+        if c.x.abs() > HALF_X - 24.0 || c.z.abs() > HALF_Z - 24.0 {
+            continue;
+        }
+        if starts.iter().any(|s| s.distance(c) < 120.0) || spots.iter().any(|s| s.distance(c) < 20.0) {
+            continue;
+        }
+        let de_cliff = ground.edge(c, Terrain::Cliff);
+        let de_water = ground.edge(c, Terrain::Water);
+        if de_cliff > 6.0 && de_cliff < 20.0 && de_water > 10.0 && hash(i, 701) < 0.34 {
+            let yaw = hash(i, 702) * std::f32::consts::TAU;
+            let facing = Vec3::new(yaw.cos(), 0.0, yaw.sin());
+            let sc = 0.8 + hash(i, 703) * 0.9;
+            for (p, dir) in [(c, facing), (mirror(c), mirror(facing))] {
+                let at = on_surface(p, -0.35);
+                commands.spawn((
+                    WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(boulder_model.to_string()))),
+                    Transform::from_translation(at)
+                        .with_rotation(stand(at, dir))
+                        .with_scale(Vec3::new(sc, sc * 0.78, sc)),
+                    Visibility::default(),
+                ));
+                placed += 1;
+            }
+        } else if has_reeds && de_water > 1.5 && de_water < 11.5 && de_cliff > 14.0 && hash(i, 711) < 0.42 {
+            let yaw = hash(i, 712) * std::f32::consts::TAU;
+            let facing = Vec3::new(yaw.cos(), 0.0, yaw.sin());
+            let sc = 0.85 + hash(i, 713) * 0.65;
+            for (p, dir) in [(c, facing), (mirror(c), mirror(facing))] {
+                let at = on_surface(p, -0.15);
+                let rot = stand(at, dir);
+                let ent = commands
+                    .spawn((
+                        WorldAssetRoot(assets.load(GltfAssetLabel::Scene(0).from_asset(reeds_model.to_string()))),
+                        Transform::from_translation(at)
+                            .with_rotation(rot)
+                            .with_scale(Vec3::splat(sc)),
+                        Visibility::default(),
+                        CrushableTree {
+                            base_rot: rot,
+                            base_scale: Vec3::splat(sc),
+                            crushed_at: None,
+                            fall_axis: Vec3::X,
+                            fall_t: 0.0,
+                        },
+                    ))
+                    .id();
+                grid.cells.entry(TreeGrid::cell(at)).or_default().push((ent, at));
+                placed += 1;
+            }
+        }
+    }
     commands.insert_resource(grid);
     info!("dressing: {placed} features on {}", style.name);
 }

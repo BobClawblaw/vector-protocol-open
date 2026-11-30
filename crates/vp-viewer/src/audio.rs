@@ -297,6 +297,7 @@ struct AirMoveLoop;
 #[derive(Resource)]
 struct Bank {
     lasers: Vec<Clip>,
+    railguns: Vec<Clip>,
     laser_hits: Vec<Clip>,
     guns: Vec<Clip>,
     cannons: Vec<Clip>,
@@ -314,6 +315,9 @@ struct Bank {
     built_energy: Clip,
     built_unit: Clip,
     built_air: Clip,
+    uplink_capture: Clip,
+    cmd_alert: Clip,
+    victory_fanfare: Clip,
     build_beam: Clip,
     factory_build: Clip,
     move_tank: Clip,
@@ -339,6 +343,9 @@ struct Tracker {
     explosion_cd: f32,
     step_cd: f32,
     built_cd: f32,
+    alert_cd: f32,
+    uplink_owners: Vec<Option<u8>>,
+    victory_played: bool,
     beam_vol: f32,
     factory_vol: f32,
     tank_vol: f32,
@@ -405,6 +412,7 @@ fn load_bank(
 
     let bank = Bank {
         lasers: vec![sfx("laser_01"), sfx("laser_02"), sfx("laser_03")],
+        railguns: vec![sfx("railgun_01"), sfx("railgun_02")],
         laser_hits: vec![sfx("laser_hit_01"), sfx("laser_hit_02"), sfx("laser_hit_03")],
         guns: vec![sfx("gun_01"), sfx("gun_02")],
         cannons: vec![sfx("cannon_01"), sfx("cannon_02"), sfx("cannon_03")],
@@ -426,6 +434,9 @@ fn load_bank(
         built_energy: sfx("built_energy"),
         built_unit: sfx("built_unit"),
         built_air: sfx("built_air"),
+        uplink_capture: sfx("uplink_capture"),
+        cmd_alert: sfx("cmd_alert"),
+        victory_fanfare: sfx("victory_fanfare"),
         build_beam: sfx("build_beam"),
         factory_build: sfx("factory_build"),
         move_tank: sfx("move_tank"),
@@ -540,12 +551,14 @@ fn emit_panned(
     }
     let pan = ((pos - rig.focus).dot(rig.right) / (rig.distance * 0.65).max(40.0)).clamp(-1.0, 1.0);
     // Emitter distance ~1.4 from virtual listener at origin keeps gain consistent
-    // while giving crisp left/right stereo imaging.
+    // while giving crisp left/right stereo imaging + subtle organic pitch variance.
     let emitter_pos = Vec3::new(pan * 1.35, 0.0, -1.0);
+    let pitch = 0.94 + ((pos.x.abs() * 7.3 + pos.z.abs() * 3.1).fract()) * 0.12;
     commands.spawn((
         AudioPlayer::new(clip.handle.clone()),
         PlaybackSettings::DESPAWN
             .with_volume(Volume::Linear(gain * 1.45))
+            .with_speed(pitch)
             .with_spatial(true)
             .with_spatial_scale(SpatialScale::new(1.0)),
         Transform::from_translation(emitter_pos),
@@ -608,7 +621,9 @@ fn play_local_shots(
     let clip = match flight {
         Flight::Seeking => tr.pick(&bank.missiles).clone(),
         Flight::Direct => {
-            if best.def.contains("gunship") || best.def.contains("fighter") {
+            if best.def.contains("sniper") || best.def.contains("ion") || damage >= 240.0 {
+                tr.pick(&bank.railguns).clone()
+            } else if best.def.contains("gunship") || best.def.contains("fighter") {
                 tr.pick(&bank.guns).clone()
             } else {
                 tr.pick(&bank.lasers).clone()
@@ -940,6 +955,58 @@ fn play_local_world(
 
         tr.alive = now_alive;
         tr.last_tick = tick;
+
+        // Broadcast tactical event stingers: Uplink capture, Commander critical alert, Victory fanfare!
+        tr.alert_cd = (tr.alert_cd - dt).max(0.0);
+        if active_audio {
+            if tr.uplink_owners.len() != world.uplinks.len() {
+                tr.uplink_owners = world.uplinks.iter().map(|u| u.owner.map(|o| o.0)).collect();
+            } else {
+                for (i, u) in world.uplinks.iter().enumerate() {
+                    let cur = u.owner.map(|o| o.0);
+                    if cur != tr.uplink_owners[i] {
+                        tr.uplink_owners[i] = cur;
+                        if cur.is_some() {
+                            emit_panned(
+                                &mut commands,
+                                offline.as_deref_mut(),
+                                &rig,
+                                rig.focus,
+                                &bank.uplink_capture,
+                                0.32,
+                            );
+                        }
+                    }
+                }
+            }
+            if tr.alert_cd <= 0.0
+                && world.entities.iter().any(|e| {
+                    let d = &world.roster.units[e.def];
+                    d.is_commander && e.hp < d.health * vp_sim::Fixed::from_f64(0.55)
+                })
+            {
+                emit_panned(
+                    &mut commands,
+                    offline.as_deref_mut(),
+                    &rig,
+                    rig.focus,
+                    &bank.cmd_alert,
+                    0.34,
+                );
+                tr.alert_cd = 14.0;
+            }
+            if pb.replayer.done() && !tr.victory_played {
+                tr.victory_played = true;
+                emit_panned(
+                    &mut commands,
+                    offline.as_deref_mut(),
+                    &rig,
+                    rig.focus,
+                    &bank.victory_fanfare,
+                    0.46,
+                );
+            }
+        }
     } else {
         tr.alive.clear();
         for e in &world.entities {

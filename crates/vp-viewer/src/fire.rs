@@ -240,6 +240,16 @@ pub fn launch(
             MeshMaterial3d(kit.glow[f.team].clone()),
             Transform::from_translation(muzzle).with_scale(Vec3::splat(size)),
         ));
+        // Crisp dynamic muzzle illumination flash on heavy cannons, artillery, & sniper rails!
+        if look.damage >= 75.0 {
+            effects.push_flash(
+                muzzle + Vec3::Y * 1.2,
+                crate::TEAM[f.team % 2],
+                (look.damage * 1600.0).clamp(120_000.0, 420_000.0),
+                28.0,
+                0.12,
+            );
+        }
         // units with a shipped muzzle flash get that instead (`fx`)
         if effects.flashes(&f.def) {
             continue;
@@ -287,8 +297,15 @@ pub fn fly(
             let up = Vec3::Y;
             qpos += up * p_arc * 4.0 * u * (1.0 - u);
             if p_flight == Flight::Seeking {
-                // a launch loft, like a missile clearing its rail
-                qpos += up * p_from.distance(p_to) * 0.08 * (u * std::f32::consts::PI).sin();
+                // Iconic helical missile weave + launch loft clearing the pod rail!
+                let dist = p_from.distance(p_to);
+                let env = (u * std::f32::consts::PI).sin();
+                qpos += up * dist * 0.09 * env;
+                let dir = (p_to - p_from).normalize_or(Vec3::X);
+                let right = dir.cross(up).normalize_or(Vec3::Z);
+                let phase = u * 18.0 + p_from.x * 0.37;
+                let spiral = (dist * 0.015).clamp(0.4, 1.8) * env;
+                qpos += (right * phase.cos() + up * phase.sin() * 0.5) * spiral;
             }
             qpos
         };

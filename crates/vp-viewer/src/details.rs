@@ -93,11 +93,14 @@ struct DetailAssets {
     pylon_beam_mesh: Handle<Mesh>,
     pylon_ring_mesh: Handle<Mesh>,
     pylon_ring_inner_mesh: Handle<Mesh>,
+    pylon_arc_seg_mesh: Handle<Mesh>,
     pylon_metal_mat: Handle<StandardMaterial>,
     /// [neutral, cyan, amber] glowing pylon materials.
     pylon_glow_mats: [Handle<StandardMaterial>; 3],
     /// [neutral, cyan, amber] translucent sky-beacon beam materials.
     pylon_beam_mats: [Handle<StandardMaterial>; 3],
+    /// Dim inactive capture-arc segment material.
+    pylon_arc_dim_mat: Handle<StandardMaterial>,
 }
 
 fn setup_assets(
@@ -139,6 +142,14 @@ fn setup_assets(
     let pylon_beam_mesh = meshes.add(Cylinder::new(0.95, 72.0));
     let pylon_ring_mesh = meshes.add(Torus::new(4.2, 4.75));
     let pylon_ring_inner_mesh = meshes.add(Torus::new(2.8, 3.25));
+    let pylon_arc_seg_mesh = meshes.add(Cuboid::new(6.8, 0.35, 1.35));
+    let pylon_arc_dim_mat = mats.add(StandardMaterial {
+        base_color: Color::srgba(0.65, 0.78, 0.92, 0.22),
+        emissive: LinearRgba::rgb(0.14, 0.20, 0.28),
+        alpha_mode: AlphaMode::Blend,
+        unlit: true,
+        ..default()
+    });
     let pylon_metal_mat = mats.add(StandardMaterial {
         base_color: Color::srgb(0.22, 0.26, 0.34),
         metallic: 0.85,
@@ -207,9 +218,11 @@ fn setup_assets(
         pylon_beam_mesh,
         pylon_ring_mesh,
         pylon_ring_inner_mesh,
+        pylon_arc_seg_mesh,
         pylon_metal_mat,
         pylon_glow_mats,
         pylon_beam_mats,
+        pylon_arc_dim_mat,
     });
 
     // Pre-spawn reusable pooled dynamic point lights for nearby explosions & weld beams.
@@ -539,6 +552,12 @@ struct UplinkSpire(usize);
 struct UplinkBeam(usize);
 
 #[derive(Component)]
+struct UplinkArcSeg {
+    idx: usize,
+    seg: usize,
+}
+
+#[derive(Component)]
 struct UplinkRing {
     idx: usize,
     speed: f32,
@@ -549,7 +568,10 @@ struct UplinkRing {
 struct UplinkVisuals {
     spawned: bool,
     owner: Vec<usize>,
+    last_lit: Vec<(usize, usize)>,
 }
+
+const UPLINK_ARC_SEGS: usize = 24;
 
 fn sync_uplinks(
     mut commands: Commands,
@@ -560,17 +582,22 @@ fn sync_uplinks(
     mut spires: Query<(&UplinkSpire, &mut Transform, &mut MeshMaterial3d<StandardMaterial>)>,
     mut beams: Query<
         (&UplinkBeam, &mut MeshMaterial3d<StandardMaterial>),
-        (Without<UplinkSpire>, Without<UplinkRing>),
+        (Without<UplinkSpire>, Without<UplinkRing>, Without<UplinkArcSeg>),
     >,
     mut rings: Query<
         (&UplinkRing, &mut Transform, &mut MeshMaterial3d<StandardMaterial>),
-        Without<UplinkSpire>,
+        (Without<UplinkSpire>, Without<UplinkArcSeg>),
+    >,
+    mut arcs: Query<
+        (&UplinkArcSeg, &mut MeshMaterial3d<StandardMaterial>),
+        (Without<UplinkSpire>, Without<UplinkRing>, Without<UplinkBeam>),
     >,
 ) {
     let world = &pb.replayer.world;
     if !vis.spawned {
         vis.spawned = true;
         vis.owner = vec![0; world.uplinks.len()];
+        vis.last_lit = vec![(0, 0); world.uplinks.len()];
         for (idx, u) in world.uplinks.iter().enumerate() {
             let c = entity_bevy_pos(u.body, u.pos, world.system_mode);
             let up = Vec3::Y;
@@ -646,6 +673,25 @@ fn sync_uplinks(
                 Transform::from_translation(base + up * 42.0),
                 NotShadowCaster,
             ));
+            // 3D Holographic Ground Capture Progress Arc (24 segments at capture radius 44u!)
+            let cap_r = 44.0f32;
+            for seg in 0..UPLINK_ARC_SEGS {
+                let a = (seg as f32 / UPLINK_ARC_SEGS as f32) * std::f32::consts::TAU;
+                let sp = base + Vec3::new(a.cos() * cap_r, 0.0, a.sin() * cap_r);
+                let gpos = if world.system_mode {
+                    Vec3::new(sp.x, 0.6, sp.z)
+                } else {
+                    on_surface(sp, 0.55)
+                };
+                commands.spawn((
+                    UplinkArcSeg { idx, seg },
+                    Mesh3d(detail.pylon_arc_seg_mesh.clone()),
+                    MeshMaterial3d(detail.pylon_arc_dim_mat.clone()),
+                    Transform::from_translation(gpos)
+                        .with_rotation(Quat::from_rotation_y(-a + std::f32::consts::FRAC_PI_2)),
+                    NotShadowCaster,
+                ));
+            }
         }
     }
 
@@ -678,6 +724,31 @@ fn sync_uplinks(
                 }
             }
         }
+        // Update 3D ground capture progress ring whenever control (-100..+100) changes
+        let prog = (u.control.to_f64() as f32 / 100.0).clamp(-1.0, 1.0);
+        let (arc_team, lit_count) = if prog.abs() > 0.02 {
+            let tm = if prog > 0.0 { 1 } else { 2 };
+            let n = ((prog.abs() * UPLINK_ARC_SEGS as f32).round() as usize).min(UPLINK_ARC_SEGS);
+            (tm, n)
+        } else {
+            (0, 0)
+        };
+        if vis.last_lit.get(idx).copied() != Some((arc_team, lit_count)) {
+            if let Some(slot) = vis.last_lit.get_mut(idx) {
+                *slot = (arc_team, lit_count);
+            }
+            let lit_mat = detail.pylon_glow_mats[arc_team].clone();
+            let dim_mat = detail.pylon_arc_dim_mat.clone();
+            for (seg, mut m) in &mut arcs {
+                if seg.idx == idx {
+                    m.0 = if seg.seg < lit_count && arc_team > 0 {
+                        lit_mat.clone()
+                    } else {
+                        dim_mat.clone()
+                    };
+                }
+            }
+        }
     }
     for (s, mut tf, _) in &mut spires {
         tf.rotate_y(dt * 1.15);
@@ -688,6 +759,109 @@ fn sync_uplinks(
         tf.rotate_local_y(dt * r.speed);
         tf.rotate_local_z(dt * r.speed * 0.22);
         tf.translation.y = r.bob_base_y + (t * 1.9 + r.idx as f32).sin() * 0.45;
+    }
+}
+
+// ---- batched soft ground contact shadows (1 draw call for all units!) ------
+
+#[derive(Resource, Default)]
+struct ContactShadows {
+    batch: Option<(Entity, Handle<Mesh>)>,
+}
+
+fn draw_contact_shadows(
+    mut commands: Commands,
+    pb: Res<Playback>,
+    tracking: Res<Tracking>,
+    fog: Res<Fog>,
+    assets: Res<AssetServer>,
+    mut cs: ResMut<ContactShadows>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut mats: ResMut<Assets<StandardMaterial>>,
+) {
+    let world = &pb.replayer.world;
+    let sys = world.system_mode;
+    let frac = pb.acc.clamp(0.0, 1.0);
+
+    let mut pos = Vec::with_capacity(world.entities.len() * 4);
+    let mut nrm = Vec::with_capacity(world.entities.len() * 4);
+    let mut uvs = Vec::with_capacity(world.entities.len() * 4);
+    let mut cols = Vec::with_capacity(world.entities.len() * 4);
+    let mut idx = Vec::with_capacity(world.entities.len() * 6);
+
+    for e in &world.entities {
+        if fog.hidden.contains(&e.id) {
+            continue;
+        }
+        let Some(t) = tracking.0.get(&e.id) else {
+            continue;
+        };
+        let def = &world.roster.units[e.def];
+        if def.is_orbital {
+            continue;
+        }
+        let p = crate::place(t, frac);
+        let gy = if sys { 0.14 } else { crate::terrain::relief(p) + 0.16 };
+        let r = if def.is_structure {
+            (def.footprint.to_f64() as f32 * 1.25).max(5.0)
+        } else if def.is_air {
+            (def.radius.to_f64() as f32 * 1.45).max(3.5)
+        } else {
+            (def.radius.to_f64() as f32 * 1.80).max(3.2)
+        };
+        let alpha = if def.is_air { 0.24 } else if def.is_structure { 0.48 } else { 0.56 };
+        let col = [0.02f32, 0.04, 0.08, alpha];
+        let b = pos.len() as u32;
+        pos.extend_from_slice(&[
+            [p.x - r, gy, p.z - r],
+            [p.x + r, gy, p.z - r],
+            [p.x + r, gy, p.z + r],
+            [p.x - r, gy, p.z + r],
+        ]);
+        nrm.extend_from_slice(&[[0.0, 1.0, 0.0]; 4]);
+        uvs.extend_from_slice(&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]);
+        cols.extend_from_slice(&[col; 4]);
+        idx.extend_from_slice(&[b, b + 2, b + 1, b, b + 3, b + 2]);
+    }
+
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, nrm);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, cols);
+    mesh.insert_indices(Indices::U32(idx));
+
+    match &cs.batch {
+        Some((_, h)) => {
+            if let Some(mut m) = meshes.get_mut(h) {
+                *m = mesh;
+            }
+        }
+        None => {
+            let h = meshes.add(mesh);
+            let mat = mats.add(StandardMaterial {
+                base_color: Color::WHITE,
+                base_color_texture: Some(assets.load("generated/textures/effects/softdot.png")),
+                unlit: true,
+                alpha_mode: AlphaMode::Blend,
+                cull_mode: None,
+                depth_bias: 2.0,
+                ..default()
+            });
+            let ent = commands
+                .spawn((
+                    Mesh3d(h.clone()),
+                    MeshMaterial3d(mat),
+                    Transform::IDENTITY,
+                    NoFrustumCulling,
+                    NotShadowCaster,
+                ))
+                .id();
+            cs.batch = Some((ent, h));
+        }
     }
 }
 
@@ -1095,6 +1269,7 @@ impl Plugin for DetailsPlugin {
             .init_resource::<FactorySkirts>()
             .init_resource::<Scorches>()
             .init_resource::<UplinkVisuals>()
+            .init_resource::<ContactShadows>()
             .init_resource::<StrategicIcons>()
             .init_resource::<WakeTracker>()
             .add_systems(Startup, setup_assets.after(crate::setup))
@@ -1113,7 +1288,8 @@ impl Plugin for DetailsPlugin {
             )
             .add_systems(
                 PostUpdate,
-                draw_strategic_icons.after(bevy::transform::TransformSystems::Propagate),
+                (draw_strategic_icons, draw_contact_shadows)
+                    .after(bevy::transform::TransformSystems::Propagate),
             );
     }
 }

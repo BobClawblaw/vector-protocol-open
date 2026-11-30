@@ -88,7 +88,10 @@ RULES & MECHANICS:
 - Fabber build queues, multi-fabber assist & factory assist: issuing multiple "build" commands to a
   fabber queues them in order (max 12 queued per fabber, `bq N`; pass "replace":true to abort).
   Multiple fabbers CAN assist the same foundation via "resume": their build power (`bp`, metal/s)
-  stacks! Fabbers ordered to "guard" a completed factory assist its unit production speed!
+  stacks! Your Commander has massive `35/s` build power (3.5x a T1 fabber): walk it out safely inside
+  your base perimeter during Build Phase (00:00-02:00) to turbo-build Energy Plants, assist your T2
+  factory foundation via `resume`, or `guard` your highest-priority factory to boost production!
+  Fabbers ordered to "guard" a completed factory assist its unit production speed!
 - Field Repair & Wreckage Reclaim: idle fabbers, Commanders, and mobile Suture/Aegis Medic combat fabbers
   automatically repair wounded allies (energy-only, FREE of metal!) and reclaim metal from nearby
   WRECKS. Use "guard" to have Suture/Aegis Medic follow and heal your frontline tanks mid-battle, or pair

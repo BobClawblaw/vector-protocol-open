@@ -531,6 +531,107 @@ fn crossfade_loop(buf: &mut [f32]) {
     }
 }
 
+/// Hyper-velocity electromagnetic sniper railgun: supersonic whip crack + metallic rail ring + bass punch!
+fn synth_railgun(dur: f32, pitch: f32, gain: f32, seed: u64) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let mut rng = Rng(seed);
+    let (mut fl, mut fr) = (Svf::default(), Svf::default());
+    let (mut ph_sub, mut ph_em) = (0.0f32, 0.0f32);
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let u = i as f32 / n.max(1) as f32;
+        // 1. Blinding supersonic electromagnetic snap
+        let snap = rng.next_f32() * (-t * 240.0).exp() * 1.5;
+        // 2. High-voltage coil discharge chirp (3.8k -> 180 Hz)
+        let f_em = (3800.0 * (-t * 32.0).exp() + 180.0) * pitch;
+        ph_em += TAU * f_em / SR_F;
+        let buzz = (ph_em.sin() + 0.5 * (ph_em * 3.0).sin()) * (-t * 14.0).exp() * 0.55;
+        // 3. Chest-thumping kinetic recoil sub-kick
+        let f_sub = (180.0 * (-t * 18.0).exp() + 42.0) * pitch;
+        ph_sub += TAU * f_sub / SR_F;
+        let sub = ph_sub.sin() * (-t * 10.0).exp() * 0.78;
+        // 4. Metallic rail overtone ring + ionized air crackle
+        let ring = (TAU * 1640.0 * pitch * t).sin() * (-t * 22.0).exp() * 0.25;
+        let (_, crack_l, _) = fl.step(rng.next_f32(), 4200.0 * (1.0 - u * 0.6), 2.1);
+        let (_, crack_r, _) = fr.step(rng.next_f32(), 4400.0 * (1.0 - u * 0.6), 2.1);
+        let env = (t / 0.0015).min(1.0) * (1.0 - u).powf(1.8);
+        buf[i * 2] = sat((snap + buzz + sub + ring + crack_l * 0.65) * env, 2.0) * gain;
+        buf[i * 2 + 1] = sat((snap + buzz + sub + ring * 0.92 + crack_r * 0.65) * env, 2.0) * gain;
+    }
+    apply_field_reverb(&mut buf, 0.34, 0.68);
+    buf
+}
+
+/// Futuristic orbital Uplink capture stinger: ascending crystalline fifth + warm sub lock-on.
+fn synth_uplink_capture(dur: f32, gain: f32) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let notes: &[(f32, f32)] = &[(0.0, 392.0), (0.09, 587.33), (0.18, 783.99), (0.27, 1174.66)];
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let (mut l, mut r) = (0.0f32, 0.0f32);
+        for &(t0, f) in notes {
+            let dt = t - t0;
+            if dt >= 0.0 {
+                let e = (dt / 0.012).min(1.0) * (-dt * 3.8).exp();
+                let fm = (TAU * f * 2.0 * dt).sin() * 0.55 * (-dt * 12.0).exp();
+                l += (TAU * f * dt + fm).sin() * e * 0.36;
+                r += (TAU * f * 1.004 * dt + fm).sin() * e * 0.36;
+            }
+        }
+        let sub = (TAU * 98.0 * t).sin() * (t / 0.02).min(1.0) * (-t * 4.2).exp() * 0.35;
+        buf[i * 2] = (l + sub) * gain;
+        buf[i * 2 + 1] = (r + sub) * gain;
+    }
+    apply_field_reverb(&mut buf, 0.45, 0.80);
+    buf
+}
+
+/// Refined dual-pulse tactical sonar warning when a Commander takes critical fire.
+fn synth_cmd_alert(dur: f32, gain: f32) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let p1 = if t < 0.24 { (t / 0.012).min(1.0) * (-t * 11.0).exp() } else { 0.0 };
+        let t2 = t - 0.26;
+        let p2 = if t2 >= 0.0 { (t2 / 0.012).min(1.0) * (-t2 * 9.0).exp() } else { 0.0 };
+        let env = (p1 + p2).min(1.0);
+        let s_l = ((TAU * 520.0 * t).sin() * 0.65 + (TAU * 780.0 * t).sin() * 0.35) * env * gain;
+        let s_r = ((TAU * 522.0 * t).sin() * 0.65 + (TAU * 783.0 * t).sin() * 0.35) * env * gain;
+        buf[i * 2] = s_l;
+        buf[i * 2 + 1] = s_r;
+    }
+    apply_field_reverb(&mut buf, 0.35, 0.68);
+    buf
+}
+
+/// Warm cinematic sci-fi synth-brass & crystalline glass resolution chord on Victory.
+fn synth_victory_fanfare(dur: f32, gain: f32) -> Vec<f32> {
+    let n = (dur * SR_F) as usize;
+    let mut buf = vec![0.0f32; n * 2];
+    let chord: &[f32] = &[196.0, 293.66, 392.0, 493.88, 587.33, 783.99];
+    for i in 0..n {
+        let t = i as f32 / SR_F;
+        let u = i as f32 / n.max(1) as f32;
+        let env = (t / 0.14).min(1.0) * (1.0 - u).powf(1.65);
+        let (mut l, mut r) = (0.0f32, 0.0f32);
+        for (k, &f) in chord.iter().enumerate() {
+            let det = 1.0 + (k as f32 - 2.5) * 0.0028;
+            let warm = (TAU * f * t).sin() + 0.28 * (TAU * f * 2.0 * t).sin() * (-t * 1.4).exp();
+            let warm_r = (TAU * f * det * t).sin() + 0.28 * (TAU * f * det * 2.0 * t).sin() * (-t * 1.4).exp();
+            l += warm;
+            r += warm_r;
+        }
+        let sc = env * gain / chord.len() as f32;
+        buf[i * 2] = sat(l * sc, 1.35);
+        buf[i * 2 + 1] = sat(r * sc, 1.35);
+    }
+    apply_field_reverb(&mut buf, 0.52, 0.88);
+    buf
+}
+
 pub fn generate_all(out_dir: &Path) -> Result<usize, String> {
     let dir = out_dir.join("audio/sfx");
     let clips: Vec<(&str, Vec<f32>)> = vec![
@@ -538,6 +639,9 @@ pub fn generate_all(out_dir: &Path) -> Result<usize, String> {
         ("laser_01", synth_laser(0.22, 1680.0, 220.0, 0.56, 1)),
         ("laser_02", synth_laser(0.24, 1840.0, 195.0, 0.56, 2)),
         ("laser_03", synth_laser(0.20, 1520.0, 245.0, 0.54, 3)),
+        // Electromagnetic sniper railguns!
+        ("railgun_01", synth_railgun(0.46, 1.00, 0.78, 41)),
+        ("railgun_02", synth_railgun(0.48, 0.93, 0.78, 42)),
         // Metallic plasma ricochet hits
         ("laser_hit_01", synth_laser_hit(0.16, 1320.0, 0.44, 4)),
         ("laser_hit_02", synth_laser_hit(0.18, 1510.0, 0.44, 5)),
@@ -575,16 +679,20 @@ pub fn generate_all(out_dir: &Path) -> Result<usize, String> {
         ("cmd_step_01", synth_mech_step(0.18, 92.0, 0.44, 29)),
         ("cmd_step_02", synth_mech_step(0.19, 84.0, 0.44, 30)),
         ("cmd_step_03", synth_mech_step(0.17, 98.0, 0.42, 31)),
-        // Shimmering sci-fi glass confirmation chords
+        // Shimmering sci-fi glass confirmation chords & tactical broadcast stingers
         ("built_unit", synth_scifi_chord(0.36, &[523.25, 659.25, 783.99, 1174.66], 0.34)),
         ("built_metal", synth_scifi_chord(0.42, &[392.00, 587.33, 783.99, 987.77], 0.36)),
         ("built_energy", synth_scifi_chord(0.40, &[440.00, 659.25, 880.00, 1318.51], 0.34)),
         ("built_air", synth_scifi_chord(0.38, &[587.33, 880.00, 1174.66, 1760.00], 0.34)),
+        ("uplink_capture", synth_uplink_capture(0.95, 0.42)),
+        ("cmd_alert", synth_cmd_alert(0.75, 0.46)),
+        ("victory_fanfare", synth_victory_fanfare(2.40, 0.54)),
         // Crisp high-passed ambient Foley loops (ZERO bass hum!)
         ("build_beam", synth_weld_crackle_loop(1.4, 0.0035, 0.11, 32)),
         ("factory_build", synth_weld_crackle_loop(1.6, 0.0018, 0.075, 33)),
         ("move_tank", synth_airy_loop(1.5, 580.0, 1.2, 0.055, 34)),
         ("move_air", synth_airy_loop(1.4, 1450.0, 1.1, 0.075, 35)),
+        ("ambient_wind", synth_airy_loop(2.4, 920.0, 0.85, 0.025, 36)),
     ];
     let count = clips.len();
     for (name, data) in clips {
