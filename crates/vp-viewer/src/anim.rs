@@ -939,33 +939,47 @@ pub struct ProcAnim {
     walk_phase: f32,
     move_blend: f32,
     turret_yaw: f32,
+    barrel_pitch: f32,
     recoil: f32,
+    rock: f32,
+    rock_vel: f32,
+    slope_pitch: f32,
+    slope_roll: f32,
     spin: f32,
     bank: f32,
     gantry_phase: f32,
     prev_fwd: Vec3,
+    last_pos: Vec3,
+    still_time: f32,
     seed: f32,
 }
 
 impl ProcAnim {
-    fn new(id: u32) -> Self {
+    fn new(id: u32, pos: Vec3) -> Self {
         let seed = ((id.wrapping_mul(2654435761) >> 16) as f32 / 65535.0) * std::f32::consts::TAU;
         Self {
             walk_phase: seed,
             move_blend: 0.0,
             turret_yaw: 0.0,
+            barrel_pitch: 0.0,
             recoil: 0.0,
+            rock: 0.0,
+            rock_vel: 0.0,
+            slope_pitch: 0.0,
+            slope_roll: 0.0,
             spin: seed,
             bank: 0.0,
             gantry_phase: seed,
             prev_fwd: Vec3::Z,
+            last_pos: pos,
+            still_time: 0.0,
             seed,
         }
     }
 }
 
-/// Smoothly animate every articulated multi-node unit model every frame
-/// and emit subtle jet contrails & heavy armor dust puffs.
+/// Smoothly animate every articulated multi-node unit and base structure every frame,
+/// cleanly settling all movement on Game Over so nothing ever walks in place.
 #[allow(clippy::too_many_arguments)]
 pub fn procedural_animate(
     mut commands: Commands,
@@ -980,7 +994,12 @@ pub fn procedural_animate(
     let dt = (time.delta_secs() * rate.0).min(0.06);
     let world = &pb.replayer.world;
     let frac = pb.acc.clamp(0.0, 1.0);
-    let fired: std::collections::HashSet<u32> = pb.shots.iter().map(|s| s.attacker).collect();
+    let match_over = world.outcome.is_some() || pb.replayer.done();
+    let fired: std::collections::HashSet<u32> = if match_over {
+        std::collections::HashSet::new()
+    } else {
+        pb.shots.iter().map(|s| s.attacker).collect()
+    };
 
     for e in &world.entities {
         let Some(tr) = tracking.0.get(&e.id) else {
@@ -989,91 +1008,152 @@ pub fn procedural_animate(
         let Ok((bones, root_g, proc_opt)) = roots.get_mut(tr.entity) else {
             continue;
         };
+        let root_pos = root_g.translation();
         let Some(mut pa) = proc_opt else {
-            commands.entity(tr.entity).insert(ProcAnim::new(e.id));
+            commands.entity(tr.entity).insert(ProcAnim::new(e.id, root_pos));
             continue;
         };
 
         let def = &world.roster.units[e.def];
+        // Detect real world displacement so neither Game Over nor traffic-jammed units walk in place
+        let frame_disp = root_pos.distance(pa.last_pos);
+        pa.last_pos = root_pos;
+        if frame_disp > 0.025 {
+            pa.still_time = 0.0;
+        } else {
+            pa.still_time += time.delta_secs().min(0.05);
+        }
         let speed = tr.to.distance(tr.from) * vp_sim::TICKS_PER_SECOND as f32;
-        let is_moving = speed > 0.25 && !e.under_construction;
+        let is_moving = !match_over
+            && !pb.paused
+            && !e.under_construction
+            && speed > 0.35
+            && pa.still_time < 0.14;
         let target_blend = if is_moving { 1.0 } else { 0.0 };
-        pa.move_blend += (target_blend - pa.move_blend) * (dt * 9.0).min(1.0);
+        let blend_rate = if match_over { 12.0 } else { 9.0 };
+        pa.move_blend += (target_blend - pa.move_blend) * (dt * blend_rate).min(1.0);
+        if pa.move_blend < 0.01 {
+            pa.move_blend = 0.0;
+        }
 
         if !e.under_construction {
-            let stride_rate = (speed * 0.42).clamp(2.5, 11.5);
-            pa.walk_phase = (pa.walk_phase + dt * stride_rate * pa.move_blend.max(0.05))
-                % std::f32::consts::TAU;
-            pa.spin = (pa.spin + dt) % 10000.0;
+            if pa.move_blend > 0.01 {
+                let stride_rate = (speed * 0.42).clamp(2.5, 11.5);
+                pa.walk_phase = (pa.walk_phase + dt * stride_rate * pa.move_blend)
+                    % std::f32::consts::TAU;
+            }
+            let spin_scale = if match_over { 0.35 } else { 1.0 };
+            pa.spin = (pa.spin + dt * spin_scale) % 10000.0;
         }
 
-        // Recoil kick & smooth spring return
+        // Hydraulic firing recoil & spring-damped vehicle suspension rock
         if fired.contains(&e.id) {
             pa.recoil = 1.0;
+            let heavy = def.is_commander || def.cost.to_f64() >= 180.0;
+            pa.rock_vel += if heavy { 1.35 } else { 0.65 };
         }
-        pa.recoil = (pa.recoil - dt * 4.2).max(0.0);
+        pa.recoil = (pa.recoil - dt * 4.5).max(0.0);
+        // Damped harmonic oscillator for authentic chassis recoil kickback & settle
+        let rock_acc = -pa.rock * 68.0 - pa.rock_vel * 11.5;
+        pa.rock_vel += rock_acc * dt;
+        pa.rock = (pa.rock + pa.rock_vel * dt).clamp(-0.14, 0.14);
 
         // Compute world forward & turn rate for aircraft banking and turret aiming
         let root_rot = root_g.rotation();
-        let root_pos = root_g.translation();
         let root_fwd = (root_rot * Vec3::Z).normalize_or_zero();
         let root_right = (root_rot * Vec3::X).normalize_or_zero();
         let root_up = (root_rot * Vec3::Y).normalize_or_zero();
 
+        // Terrain-slope pitch & roll alignment for tracked/wheeled ground vehicles
+        if !def.is_air && !def.is_naval && !def.is_structure && !e.under_construction {
+            let span = (def.radius.to_f64() as f32 * 0.85).clamp(2.2, 6.5);
+            let h_f = crate::terrain::relief(root_pos + root_fwd * span);
+            let h_b = crate::terrain::relief(root_pos - root_fwd * span);
+            let h_r = crate::terrain::relief(root_pos + root_right * span);
+            let h_l = crate::terrain::relief(root_pos - root_right * span);
+            let tgt_pitch = (-((h_f - h_b) / (2.0 * span)).atan()).clamp(-0.28, 0.28);
+            let tgt_roll = (((h_r - h_l) / (2.0 * span)).atan()).clamp(-0.24, 0.24);
+            let k = (dt * 7.5).min(1.0);
+            pa.slope_pitch += (tgt_pitch - pa.slope_pitch) * k;
+            pa.slope_roll += (tgt_roll - pa.slope_roll) * k;
+        } else {
+            pa.slope_pitch = 0.0;
+            pa.slope_roll = 0.0;
+        }
+
         if dt > 1e-4 {
             let turn_sin = root_up.dot(pa.prev_fwd.cross(root_fwd));
-            let target_bank = (-turn_sin / dt.max(0.016) * 0.22).clamp(-0.68, 0.68);
+            let target_bank = if match_over {
+                0.0
+            } else {
+                (-turn_sin / dt.max(0.016) * 0.22).clamp(-0.68, 0.68)
+            };
             pa.bank += (target_bank - pa.bank) * (dt * 6.5).min(1.0);
             pa.prev_fwd = root_fwd;
         }
 
         // Aim target (enemy target, active construction, or repair/assist beam)
-        let repair_target = world
-            .repair_beams
-            .iter()
-            .find(|&&(fid, _)| fid == e.id)
-            .map(|&(_, tid)| tid);
-        let build_target = match e.order {
-            Order::Build(id) => world
-                .entity(id)
-                .filter(|b| b.under_construction && world.in_build_range(e, b))
-                .map(|b| b.id),
-            _ => None,
-        }
-        .or(repair_target);
-        let is_building = build_target.is_some() && !e.under_construction;
-        let target_pos = e
-            .target
-            .filter(|&id| world.entity(id).is_some())
-            .or(build_target)
-            .and_then(|id| tracking.0.get(&id).map(|o| crate::place(o, frac)));
+        let repair_target = if match_over {
+            None
+        } else {
+            world
+                .repair_beams
+                .iter()
+                .find(|&&(fid, _)| fid == e.id)
+                .map(|&(_, tid)| tid)
+        };
+        let build_target = if match_over {
+            None
+        } else {
+            match e.order {
+                Order::Build(id) => world
+                    .entity(id)
+                    .filter(|b| b.under_construction && world.in_build_range(e, b))
+                    .map(|b| b.id),
+                _ => None,
+            }
+            .or(repair_target)
+        };
+        let is_building = build_target.is_some() && !e.under_construction && !match_over;
+        let target_pos = if match_over {
+            None
+        } else {
+            e.target
+                .filter(|&id| world.entity(id).is_some())
+                .or(build_target)
+                .and_then(|id| tracking.0.get(&id).map(|o| crate::place(o, frac)))
+        };
 
-        let desired_yaw = if let (false, Some(tp)) = (e.under_construction, target_pos) {
+        let (desired_yaw, desired_pitch) = if let (false, Some(tp)) = (e.under_construction, target_pos) {
             let to = tp - root_pos;
             let flat = to - root_up * to.dot(root_up);
-            if flat.length_squared() > 1e-3 {
-                let f = flat.normalize();
+            let horiz = flat.length();
+            let yaw = if horiz > 0.05 {
+                let f = flat / horiz;
                 root_right.dot(f).atan2(root_fwd.dot(f))
             } else {
                 0.0
-            }
+            };
+            let elev = (-to.y.atan2(horiz.max(1.0))).clamp(-0.78, 0.22);
+            (yaw, elev)
         } else if def.is_commander && !e.under_construction {
             // Expressive idle Commander tactical perimeter scan
-            (pa.spin * 0.42 + pa.seed).sin() * 0.42
-        } else if def.is_structure && !def.weapons.is_empty() && !e.under_construction {
+            ((pa.spin * 0.42 + pa.seed).sin() * 0.36, 0.0)
+        } else if def.is_structure && !def.weapons.is_empty() && !e.under_construction && !match_over {
             // Subtle alert sentry scan on idle defense turrets
-            (pa.spin * 0.55 + pa.seed).sin() * 0.52
+            ((pa.spin * 0.55 + pa.seed).sin() * 0.52, -0.06)
         } else {
-            0.0
+            (0.0, 0.0)
         };
 
-        // Shortest-arc smooth turret rotation
+        // Shortest-arc smooth turret rotation & vertical barrel elevation
         let mut diff = (desired_yaw - pa.turret_yaw).rem_euclid(std::f32::consts::TAU);
         if diff > std::f32::consts::PI {
             diff -= std::f32::consts::TAU;
         }
         let max_slew = 4.8 * dt;
         pa.turret_yaw += diff.clamp(-max_slew, max_slew);
+        pa.barrel_pitch += (desired_pitch - pa.barrel_pitch) * (dt * 6.0).min(1.0);
 
         let set_part = |name: &str, locals: &mut Query<&mut Transform>, f: &dyn Fn(&Transform) -> Transform| {
             if let Some(ent) = bones.get(name)
@@ -1141,25 +1221,34 @@ pub fn procedural_animate(
             }
         }
 
-        // 3. Body motion: walker bob/lean/idle poise, aircraft banking/hover, naval swell
+        // 3. Body motion: walker bob/lean/idle poise, terrain-hugging tank suspension & recoil rock,
+        //    under-construction vertical nano-materialization, aircraft banking/hover, naval swell
         set_part("body", &mut locals, &|r| {
             let mut t = *r;
-            if is_biped || is_spider {
+            if e.under_construction && def.is_structure {
+                let prog = (e.build_progress.to_f64() as f32).clamp(0.08, 1.0);
+                t.scale = Vec3::new(r.scale.x, r.scale.y * (0.14 + 0.86 * prog), r.scale.z);
+            } else if is_biped || is_spider {
                 let bob = (pa.walk_phase * 2.0).sin().abs() * 0.24 * pa.move_blend;
                 let breathe_amp = if def.is_commander { 0.14 } else { 0.06 };
                 let breathe = (pa.spin * 2.2 + pa.seed).sin() * breathe_amp * (1.0 - pa.move_blend);
-                let lean = 0.08 * pa.move_blend + if is_building { 0.05 } else { 0.0 };
+                let lean = 0.08 * pa.move_blend + if is_building { 0.05 } else { 0.0 } - pa.rock * 0.45;
                 let sway = pa.walk_phase.sin() * 0.045 * pa.move_blend;
                 t.translation.y += bob + breathe;
                 t.rotation = r.rotation * Quat::from_euler(EulerRot::YXZ, 0.0, lean, sway);
             } else if is_air {
                 let hover = (pa.spin * 3.0 + pa.seed).sin() * 0.32;
-                let pitch = (speed * 0.004).clamp(0.0, 0.14);
+                let pitch = if match_over { 0.0 } else { (speed * 0.004).clamp(0.0, 0.14) };
                 t.translation.y += hover;
                 t.rotation = r.rotation * Quat::from_euler(EulerRot::YXZ, 0.0, pitch, pa.bank);
             } else if is_naval {
                 let roll = (pa.spin * 1.4 + pa.seed).sin() * 0.045;
-                let pitch = (pa.spin * 1.9 + pa.seed).cos() * 0.025;
+                let pitch = (pa.spin * 1.9 + pa.seed).cos() * 0.025 - pa.rock * 0.35;
+                t.rotation = r.rotation * Quat::from_euler(EulerRot::YXZ, 0.0, pitch, roll);
+            } else if !def.is_structure {
+                // Ground vehicles hug terrain slope + rock on hydraulic shocks when firing heavy cannons!
+                let pitch = pa.slope_pitch - pa.rock;
+                let roll = pa.slope_roll;
                 t.rotation = r.rotation * Quat::from_euler(EulerRot::YXZ, 0.0, pitch, roll);
             }
             t
@@ -1221,15 +1310,14 @@ pub fn procedural_animate(
             fx.weld_spark(tp + sweep, e.owner.0 as usize);
         }
 
-        // 6. Recoiling gun barrels
-        let kick_dist = (def.radius.to_f64() as f32 * 0.24).clamp(0.35, 1.35) * pa.recoil;
-        if kick_dist > 1e-4 || pa.recoil == 0.0 {
-            set_part("barrel", &mut locals, &|r| {
-                let mut t = *r;
-                t.translation.z -= kick_dist;
-                t
-            });
-        }
+        // 6. Recoiling gun barrels with 3D vertical elevation pitch tracking
+        let kick_dist = (def.radius.to_f64() as f32 * 0.28).clamp(0.35, 1.55) * pa.recoil;
+        set_part("barrel", &mut locals, &|r| {
+            let mut t = *r;
+            t.translation.z -= kick_dist;
+            t.rotation = r.rotation * Quat::from_rotation_x(pa.barrel_pitch);
+            t
+        });
 
         // 7. High-RPM VTOL lift rotors
         for (nm, dir) in [("rotor", 1.0f32), ("rotor_l", 1.0), ("rotor_r", -1.0)] {
@@ -1260,19 +1348,25 @@ pub fn procedural_animate(
             t
         });
 
-        // 10. Pumping vertical core extractor drill
-        set_part("drill", &mut locals, &|r| {
-            let mut t = *r;
-            if !e.under_construction {
-                t.translation.y += (pa.spin * 2.8).sin() * 0.55;
-                t.rotation = r.rotation * Quat::from_rotation_y(pa.spin * 2.4);
+        // 10. Pumping vertical core extractor drill + hydraulic steam vent wisps
+        if bones.get("drill").is_some() {
+            set_part("drill", &mut locals, &|r| {
+                let mut t = *r;
+                if !e.under_construction && !match_over {
+                    t.translation.y += (pa.spin * 2.8).sin() * 0.65;
+                    t.rotation = r.rotation * Quat::from_rotation_y(pa.spin * 2.6);
+                }
+                t
+            });
+            if !e.under_construction && !pb.paused && !match_over {
+                let key = (e.id as u64) | (4u64 << 40);
+                fx.push_fluid_point(key, root_pos + Vec3::Y * 4.2, crate::fx::FluidKind::SteamVent, 0.68);
             }
-            t
-        });
+        }
 
-        // 11. Active factory overhead fabrication gantry sweep
+        // 11. Active factory overhead fabrication gantry sweep + hydraulic head bob + solder steam
         if bones.get("gantry").is_some() {
-            let active = def.is_factory && !e.queue.is_empty() && !e.under_construction;
+            let active = def.is_factory && !e.queue.is_empty() && !e.under_construction && !match_over;
             if active {
                 pa.gantry_phase = (pa.gantry_phase + dt * 1.85) % std::f32::consts::TAU;
             }
@@ -1281,14 +1375,29 @@ pub fn procedural_animate(
             } else {
                 0.0
             };
+            let bob_y = if active {
+                (pa.gantry_phase * 2.0).cos() * 0.35
+            } else {
+                0.0
+            };
             set_part("gantry", &mut locals, &|r| {
                 let mut t = *r;
                 t.translation.z += sweep;
+                t.translation.y += bob_y;
                 t
             });
+            if active && !pb.paused {
+                let key = (e.id as u64) | (4u64 << 40);
+                fx.push_fluid_point(
+                    key,
+                    root_pos + Vec3::new(0.0, 5.2, sweep * 0.6),
+                    crate::fx::FluidKind::SteamVent,
+                    0.85,
+                );
+            }
         }
 
-        // 12. Pulsing glowing jet thruster cones & subtle contrails behind fast aircraft
+        // 12. Pulsing glowing jet thruster cones, aircraft contrails, & moving vehicle dust wakes
         set_part("thruster", &mut locals, &|r| {
             let mut t = *r;
             let pulse = 0.72 + 0.42 * (pa.spin * 28.0 + pa.seed).sin().abs();
@@ -1299,6 +1408,21 @@ pub fn procedural_animate(
             let tail = root_pos - root_fwd * (def.radius.to_f64() as f32 * 1.4);
             let key = (e.id as u64) | (1u64 << 40);
             fx.push_fluid_point(key, tail, crate::fx::FluidKind::Contrail, 0.78);
+        } else if !is_air
+            && !is_naval
+            && !def.is_structure
+            && !is_biped
+            && !is_spider
+            && is_moving
+            && speed > 8.0
+            && !pb.paused
+            && crate::terrain::shore(root_pos) > 3.0
+        {
+            // Subtle curl-noise tread dust wakes kicked up behind fast rolling tanks & vehicles
+            let tail = root_pos - root_fwd * (def.radius.to_f64() as f32 * 0.95) + Vec3::Y * 0.7;
+            let key = (e.id as u64) | (5u64 << 40);
+            let dust_scale = (def.radius.to_f64() as f32 * 0.24).clamp(0.65, 1.35);
+            fx.push_fluid_point(key, tail, crate::fx::FluidKind::DustWake, dust_scale);
         }
     }
 }

@@ -1552,10 +1552,22 @@ fn write_shared_textures(out_dir: &Path) -> Result<(), String> {
                 // Precision hex bolts near quadrant corners & center seams
                 let rivet = ((lx - 32).abs() <= 3 || (lx - (s - 33)).abs() <= 3 || (lx - (s / 2 - 20)).abs() <= 2)
                     && ((ly - 32).abs() <= 3 || (ly - (s - 33)).abs() <= 3);
-                // Subtle brushed-titanium directional micro-grain + smooth aerospace panel gradient
+                // Subtle brushed-titanium directional micro-grain, combat edge wear, & oil grime
                 let grain_h = ((x.wrapping_mul(37) ^ (y / 3).wrapping_mul(913)) & 31) as f32 / 31.0;
-                let brushed = 0.96 + 0.08 * grain_h;
-                let panel_grad = (0.93 + 0.13 * (1.0 - (ly % (s / 2)) as f32 / (s as f32 * 0.5))) * brushed;
+                let wear_h = ((x.wrapping_mul(197) ^ y.wrapping_mul(431) ^ (x / 7).wrapping_mul(89)) & 63) as f32 / 63.0;
+                let scratch = (((x as i32 * 3 + y as i32).rem_euclid(193) == 0) && wear_h > 0.72) as u8 as f32;
+                let seam_grime = if edge_d >= 8 && edge_d < 24 {
+                    (1.0 - (edge_d - 8) as f32 / 16.0) * (0.14 + 0.14 * wear_h)
+                } else if ((lx - s / 2).abs() < 12 || (ly - s / 2).abs() < 12) && edge_d > 16 {
+                    0.10 * wear_h
+                } else {
+                    0.0
+                };
+                let chip_edge = (bevel_hi || seam_bevel) && wear_h > 0.62;
+                let brushed = 0.95 + 0.09 * grain_h;
+                let panel_grad = (0.91 + 0.15 * (1.0 - (ly % (s / 2)) as f32 / (s as f32 * 0.5))) * brushed
+                    * (1.0 - seam_grime)
+                    + scratch * 0.14;
 
                 // Crisp multi-level heightfield for deep Sobel tangent-space normals
                 let hf = if border || seam_main || diag_cut {
@@ -1608,7 +1620,13 @@ fn write_shared_textures(out_dir: &Path) -> Result<(), String> {
                 diff[idx + 2] = (d_rgb[2] * k).clamp(0.0, 255.0) as u8;
                 diff[idx + 3] = 255;
 
-                let m_scale = if seam_main || border || vent || louver_r { 0.36 } else { 1.0 };
+                let m_scale = if seam_main || border || vent || louver_r {
+                    0.34
+                } else if chip_edge {
+                    0.45
+                } else {
+                    1.0
+                };
                 mask[idx] = (m_rgb[0] as f32 * m_scale) as u8;
                 mask[idx + 1] = (m_rgb[1] as f32 * m_scale) as u8;
                 mask[idx + 2] = m_rgb[2];
@@ -1616,11 +1634,13 @@ fn write_shared_textures(out_dir: &Path) -> Result<(), String> {
 
                 mat[idx] = p_rgb[0];
                 mat[idx + 1] = if seam_main || vent || louver_r || border {
-                    42
-                } else if bevel_hi || rivet {
-                    248
+                    38
+                } else if chip_edge || rivet {
+                    250
+                } else if bevel_hi {
+                    236
                 } else {
-                    p_rgb[1]
+                    ((p_rgb[1] as f32) * (1.0 - seam_grime * 0.8)).clamp(60.0, 245.0) as u8
                 };
                 mat[idx + 2] = p_rgb[2];
                 mat[idx + 3] = 255;
@@ -1766,6 +1786,8 @@ fn generate_props(out_dir: &Path) -> Result<(), String> {
     };
 
     prop_tex("pine", [86, 56, 36], [34, 92, 42])?;
+    prop_tex("birch", [198, 192, 180], [112, 134, 48])?;
+    prop_tex("shrub", [72, 66, 44], [64, 108, 46])?;
     prop_tex("palm", [112, 84, 52], [54, 130, 44])?;
     prop_tex("cactus", [50, 112, 54], [78, 144, 70])?;
     prop_tex("basalt", [48, 42, 44], [194, 84, 32])?;
@@ -1864,6 +1886,30 @@ fn generate_props(out_dir: &Path) -> Result<(), String> {
     }
     sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
     sc.write_glb(&props_dir.join("shore_reeds.glb"), "../../textures/props/reeds.png")?;
+
+    // Golden-olive alpine broadleaf birch/aspen tree (slender silver-bark trunk + clustered crown puffs)
+    let mut sc = SceneBuilder::new();
+    let mut m = MeshBuilder::new();
+    m.add_limb([0.0, 0.0, 0.0], [0.22, 4.4, -0.14], 0.34, 0.16, 6, MatQuad::Secondary);
+    m.add_limb([0.16, 3.2, -0.08], [1.45, 5.4, 0.65], 0.14, 0.06, 5, MatQuad::Secondary);
+    m.add_limb([0.10, 3.6, -0.10], [-1.30, 5.8, -0.55], 0.13, 0.06, 5, MatQuad::Secondary);
+    // Layered organic multi-lobe canopy clusters
+    m.add_dome(0.2, 6.2, -0.1, 2.55, 2.35, 2.45, 10, 4, MatQuad::Primary);
+    m.add_dome(1.55, 5.4, 0.72, 1.85, 1.65, 1.75, 8, 3, MatQuad::Primary);
+    m.add_dome(-1.35, 5.7, -0.58, 1.75, 1.60, 1.65, 8, 3, MatQuad::Armor);
+    m.add_dome(0.15, 7.6, 0.25, 1.60, 1.55, 1.50, 8, 3, MatQuad::Primary);
+    m.add_dome(-0.55, 4.8, 1.10, 1.45, 1.30, 1.40, 8, 3, MatQuad::Armor);
+    sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
+    sc.write_glb(&props_dir.join("alpine_birch.glb"), "../../textures/props/birch.png")?;
+
+    // Mossy alpine foothill shrub / wild heather bush cluster
+    let mut sc = SceneBuilder::new();
+    let mut m = MeshBuilder::new();
+    m.add_dome(0.0, 0.2, 0.0, 1.65, 1.15, 1.55, 8, 3, MatQuad::Primary);
+    m.add_dome(1.15, 0.1, 0.65, 1.15, 0.85, 1.10, 7, 3, MatQuad::Armor);
+    m.add_dome(-1.05, 0.1, -0.55, 1.05, 0.78, 1.15, 7, 3, MatQuad::Secondary);
+    sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
+    sc.write_glb(&props_dir.join("alpine_shrub.glb"), "../../textures/props/shrub.png")?;
 
     // Cryo crystal cluster
     let mut sc = SceneBuilder::new();

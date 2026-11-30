@@ -893,11 +893,17 @@ pub enum FluidKind {
     WreckPlume,
     /// One-shot rising swirling explosion mushroom/thermal column.
     ExplosionPlume,
+    /// Tan earth dust kicked up behind fast moving heavy ground vehicles.
+    DustWake,
+    /// Subtle pale hydraulic steam / solder smoke venting from active extractors & factories.
+    SteamVent,
+    /// Crisp whitewater spray plume when shells or units hit lakes.
+    WaterSplash,
 }
 
 impl FluidKind {
     fn is_anchored_plume(self) -> bool {
-        matches!(self, Self::FirePlume | Self::WreckPlume)
+        matches!(self, Self::FirePlume | Self::WreckPlume | Self::SteamVent)
     }
 
     fn params(self) -> (f32, f32, f32, f32, f32, f32, [f32; 3], f32, f32) {
@@ -909,9 +915,25 @@ impl FluidKind {
             Self::FirePlume => (3.0, 1.85, 2.65, 9.2, 38.0, 1.5, [0.16, 0.15, 0.16], 0.82, 1.45),
             Self::WreckPlume => (3.6, 1.95, 2.75, 7.2, 34.0, 1.3, [0.21, 0.21, 0.23], 0.66, 0.50),
             Self::ExplosionPlume => (3.5, 3.05, 2.85, 11.5, 44.0, 1.8, [0.18, 0.17, 0.18], 0.88, 2.05),
+            Self::DustWake => (1.35, 1.35, 2.10, 1.9, 18.0, 2.6, [0.64, 0.56, 0.44], 0.34, 0.0),
+            Self::SteamVent => (1.85, 1.15, 2.15, 6.2, 22.0, 1.8, [0.84, 0.88, 0.92], 0.34, 0.0),
+            Self::WaterSplash => (1.45, 2.05, 2.20, 9.5, 26.0, 2.2, [0.86, 0.94, 1.00], 0.66, 0.0),
         }
     }
 }
+
+/// Persistent scorched battlefield blast crater stamped onto terrain where heavy shells or units explode.
+#[derive(Clone, Debug)]
+struct BlastCrater {
+    pos: Vec3,
+    radius: f32,
+    yaw: f32,
+    age: f32,
+    max_age: f32,
+    ember: f32,
+}
+
+const MAX_BLAST_CRATERS: usize = 160;
 
 #[derive(Clone, Debug)]
 struct FluidNode {
@@ -985,6 +1007,9 @@ pub struct Effects {
     fluid_streams: HashMap<u64, FluidStream>,
     fluid_time: f32,
     next_plume_id: u64,
+    /// Persistent scorched battlefield blast craters with brief cooling embers.
+    craters: Vec<BlastCrater>,
+    craters_dirty: bool,
     /// Live projectile ribbon trails populated each frame by `fire::fly`.
     pub ribbons: Vec<Ribbon>,
     /// Live volumetric HDR energy beams (nano-lathe construction, factory gantry,
@@ -1239,13 +1264,54 @@ impl Effects {
         );
     }
 
-    /// Spawn a procedural projectile impact flash, armor sparks, and volumetric smoke plume at `pos`.
+    /// Stamp a persistent terrain-conforming scorched blast crater at `pos` (skipped over open water).
+    pub fn spawn_crater(&mut self, pos: Vec3, radius: f32, ember: f32) {
+        if crate::terrain::shore(pos) < 3.0 {
+            return;
+        }
+        let r = radius.clamp(2.5, 28.0);
+        // Avoid stacking redundant tiny craters on the exact same spot
+        if self
+            .craters
+            .iter()
+            .rev()
+            .take(18)
+            .any(|c| c.pos.distance_squared(pos) < (r * 0.45).powi(2) && c.radius >= r * 0.85)
+        {
+            return;
+        }
+        if self.craters.len() >= MAX_BLAST_CRATERS {
+            self.craters.remove(0);
+        }
+        let yaw = (pos.x * 13.7 + pos.z * 7.9).abs() % std::f32::consts::TAU;
+        self.craters.push(BlastCrater {
+            pos: Vec3::new(pos.x, 0.0, pos.z),
+            radius: r,
+            yaw,
+            age: 0.0,
+            max_age: (140.0 + r * 8.0).min(360.0),
+            ember,
+        });
+        self.craters_dirty = true;
+    }
+
+    /// Spawn a procedural projectile impact flash, armor sparks, blast crater, and volumetric smoke/water plume at `pos`.
     pub fn impact(&mut self, pos: Vec3, splash: f32, team: usize) {
         let (up, _, _) = crate::planet::frame(pos);
+        let in_water = crate::terrain::shore(pos) < 1.0;
         if splash > 0.5 {
             let scale = (splash / 14.0).clamp(0.48, 1.55);
-            self.fireball_puff(pos + up * 0.8, 0.85 * scale);
-            self.spawn_explosion_plume(pos + up * 0.5, scale * 0.85);
+            if in_water {
+                let id = self.next_plume_id;
+                self.next_plume_id = self.next_plume_id.wrapping_add(1);
+                let key = (6u64 << 44) | id;
+                self.push_fluid_point(key, pos + up * 0.4, FluidKind::WaterSplash, scale * 1.15);
+                self.push_fluid_point(key, pos + up * (5.2 * scale), FluidKind::WaterSplash, scale * 1.15);
+            } else {
+                self.fireball_puff(pos + up * 0.8, 0.85 * scale);
+                self.spawn_explosion_plume(pos + up * 0.5, scale * 0.85);
+                self.spawn_crater(pos, 3.6 + scale * 3.8, 0.75);
+            }
             for _ in 0..3 {
                 self.debris_shard(pos + up * 0.8, 12.0 * scale, team);
             }
@@ -1268,8 +1334,8 @@ impl Effects {
         }
     }
 
-    /// Spawn a multi-stage volumetric fireball, billowing curl-noise smoke columns, and bouncing
-    /// molten armor debris shards when a unit or structure explodes!
+    /// Spawn a multi-stage volumetric fireball, billowing curl-noise smoke columns, persistent
+    /// blast crater, and bouncing molten armor debris shards when a unit or structure explodes!
     pub fn death_fallback(
         &mut self,
         pos: Vec3,
@@ -1285,6 +1351,8 @@ impl Effects {
         } else {
             (1, 7, 2, 1.8, 480_000.0, 52.0, 0.45)
         };
+        let crater_r = if is_commander { 22.0 } else if big_structure { 11.5 } else { 5.2 };
+        self.spawn_crater(pos, crater_r, if is_commander { 1.8 } else { 1.0 });
         // Stage 1: Blazing multi-core expanding fireballs
         for k in 0..fireballs {
             let a = k as f32 * (std::f32::consts::TAU / fireballs as f32) + pos.x * 0.17;
@@ -1785,6 +1853,23 @@ fn simulate(time: Res<Time>, rate: Res<crate::skin::AnimationRate>, mut fx: ResM
         stream.nodes.retain(|n| n.age < n.max_age);
         !(stream.nodes.is_empty() || (stream.nodes.len() < 2 && stream.idle_age > 0.35))
     });
+
+    let mut dirty = false;
+    fx.craters.retain_mut(|c| {
+        c.age += dt;
+        if c.ember > 0.01 {
+            c.ember = (c.ember - dt * 0.35).max(0.0);
+            dirty = true;
+        }
+        let alive = c.age < c.max_age;
+        if !alive {
+            dirty = true;
+        }
+        alive
+    });
+    if dirty {
+        fx.craters_dirty = true;
+    }
 
     // drop finished one-shots; persistent slots stay put (their indices are keys)
     if fx.live.iter().any(|i| !i.persistent && i.finished()) {
@@ -2573,6 +2658,124 @@ fn draw_fluid_smoke(
     }
 }
 
+#[derive(Component)]
+struct CraterBatch;
+
+#[derive(Resource, Default)]
+struct CraterState {
+    batch: Option<(Entity, Handle<Mesh>)>,
+}
+
+/// Render all persistent battlefield scorched blast craters into one terrain-conforming decal mesh.
+fn draw_blast_craters(
+    mut commands: Commands,
+    mut fx: ResMut<Effects>,
+    assets: Res<AssetServer>,
+    mut state: ResMut<CraterState>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut mats: ResMut<Assets<StandardMaterial>>,
+    mut vis: Query<&mut Visibility, With<CraterBatch>>,
+) {
+    if !fx.craters_dirty && state.batch.is_some() {
+        return;
+    }
+    fx.craters_dirty = false;
+    if fx.craters.is_empty() {
+        if let Some((e, _)) = &state.batch
+            && let Ok(mut v) = vis.get_mut(*e)
+        {
+            *v = Visibility::Hidden;
+        }
+        return;
+    }
+
+    let n = fx.craters.len();
+    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(n * 9);
+    let mut normals: Vec<[f32; 3]> = Vec::with_capacity(n * 9);
+    let mut uvs: Vec<[f32; 2]> = Vec::with_capacity(n * 9);
+    let mut colors: Vec<[f32; 4]> = Vec::with_capacity(n * 9);
+    let mut indices: Vec<u32> = Vec::with_capacity(n * 24);
+
+    // 3x3 terrain-conforming grid per crater so craters hug hillsides smoothly without clipping!
+    for c in &fx.craters {
+        let base = positions.len() as u32;
+        let fade = (1.0 - ((c.age - c.max_age * 0.72).max(0.0) / (c.max_age * 0.28)).clamp(0.0, 1.0)) * 0.84;
+        let (s, co) = c.yaw.sin_cos();
+        let ax = Vec3::new(co, 0.0, s) * c.radius;
+        let az = Vec3::new(-s, 0.0, co) * c.radius;
+        for gy in 0..3 {
+            let v = gy as f32 * 0.5;
+            for gx in 0..3 {
+                let u = gx as f32 * 0.5;
+                let flat = c.pos + ax * (u * 2.0 - 1.0) + az * (v * 2.0 - 1.0);
+                let p = crate::planet::on_surface(flat, 0.16);
+                let is_center = gx == 1 && gy == 1;
+                let col = if is_center && c.ember > 0.02 {
+                    [1.0 + c.ember * 2.8, 0.45 + c.ember * 1.1, 0.14, fade]
+                } else {
+                    [0.95, 0.92, 0.88, fade]
+                };
+                positions.push(p.to_array());
+                normals.push([0.0, 1.0, 0.0]);
+                uvs.push([u, v]);
+                colors.push(col);
+            }
+        }
+        for gy in 0..2u32 {
+            for gx in 0..2u32 {
+                let a = base + gy * 3 + gx;
+                indices.extend_from_slice(&[a, a + 1, a + 3, a + 1, a + 4, a + 3]);
+            }
+        }
+    }
+
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    mesh.insert_indices(Indices::U32(indices));
+
+    match &state.batch {
+        Some((e, h_mesh)) => {
+            if let Some(mut m) = meshes.get_mut(h_mesh) {
+                *m = mesh;
+            }
+            if let Ok(mut v) = vis.get_mut(*e) {
+                *v = Visibility::Visible;
+            }
+        }
+        None => {
+            let h_mesh = meshes.add(mesh);
+            let mat = mats.add(StandardMaterial {
+                base_color_texture: Some(assets.load("generated/textures/effects/scorch_a.png")),
+                base_color: Color::WHITE,
+                alpha_mode: AlphaMode::Blend,
+                perceptual_roughness: 0.95,
+                reflectance: 0.05,
+                depth_bias: 6.0,
+                ..default()
+            });
+            let e = commands
+                .spawn((
+                    CraterBatch,
+                    Mesh3d(h_mesh.clone()),
+                    MeshMaterial3d(mat),
+                    Transform::IDENTITY,
+                    GlobalTransform::IDENTITY,
+                    Visibility::Visible,
+                    NoFrustumCulling,
+                    bevy::light::NotShadowCaster,
+                ))
+                .id();
+            state.batch = Some((e, h_mesh));
+        }
+    }
+}
+
 pub struct FxPlugin;
 
 impl Plugin for FxPlugin {
@@ -2586,6 +2789,7 @@ impl Plugin for FxPlugin {
         .init_resource::<Effects>()
         .init_resource::<Batches>()
         .init_resource::<FluidSmokeState>()
+        .init_resource::<CraterState>()
         .add_systems(
             Update,
             (hooks, test_effect, simulate)
@@ -2595,7 +2799,8 @@ impl Plugin for FxPlugin {
         )
         .add_systems(
             PostUpdate,
-            (draw, draw_fluid_smoke).after(bevy::transform::TransformSystems::Propagate),
+            (draw, draw_fluid_smoke, draw_blast_craters)
+                .after(bevy::transform::TransformSystems::Propagate),
         );
     }
 }

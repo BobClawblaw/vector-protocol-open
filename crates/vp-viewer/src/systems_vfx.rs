@@ -479,11 +479,9 @@ fn draw_systems_vfx(
 
     // 2. Battlefield wreckage piles are rendered as real 3D charred debris meshes in `sync_wreck_meshes`.
 
-    // 3. Volumetric HDR Nano-Lathe Construction Beams, Factory Gantry Lasers, & Burning Battle Smoke!
+    // 3. Volumetric HDR Nano-Lathe Construction Beams, Factory Gantry Lasers, Base Reactor/Radar VFX, & Battle Smoke!
+    let match_over = world.outcome.is_some() || pb.replayer.done();
     for e in &world.entities {
-        if e.under_construction {
-            continue;
-        }
         let def = &world.roster.units[e.def];
         let team_rgb = if e.owner.0 == 0 {
             [0.14, 0.88, 1.0]
@@ -492,12 +490,26 @@ fn draw_systems_vfx(
         };
         let team_col = Color::srgb(team_rgb[0], team_rgb[1], team_rgb[2]);
 
+        // Rotating glowing blueprint construction ring around rising foundations
+        if e.under_construction {
+            let prog = (e.build_progress.to_f64() as f32).clamp(0.05, 1.0);
+            let fp = (def.footprint.to_f64() as f32 * 0.92).max(5.5);
+            let ring_p = ground(e.body, e.pos, 0.6 + prog * 2.2);
+            let ring_c = Color::srgba(team_rgb[0], team_rgb[1], team_rgb[2], 0.65);
+            draw_ring_xz(&mut gizmos, ring_p, fp, ring_c, 20);
+            continue;
+        }
+
         // 3a. Emit continuous 3D curl-noise fire smoke plumes from heavily damaged (<45% HP) units!
         if !pb.paused && e.hp < def.health * vp_sim::Fixed::from_f64(0.45) {
             let p = ground(e.body, e.pos, 3.2);
             let sc = if def.is_commander || def.is_structure { 1.35 } else { 0.85 };
             let key = (e.id as u64) | (2u64 << 40);
             fx.push_fluid_point(key, p, crate::fx::FluidKind::FirePlume, sc);
+        }
+
+        if match_over {
+            continue;
         }
 
         // 3b. Volumetric HDR Nano-Lathe Construction Beams from every building Commander & Fabber!
@@ -516,13 +528,12 @@ fn draw_systems_vfx(
             let b = b_center + Vec3::new(phase.sin() * sweep_r, 0.0, (phase * 0.73).cos() * sweep_r);
             let w = if def.is_commander { 1.15 } else { 0.78 };
             fx.push_beam(a, b, team_rgb, w);
-            // Cast live dynamic team-colored welding light onto the rising structure!
             if (world.tick + e.id) % 4 == 0 {
                 fx.push_flash(b + Vec3::Y * 2.0, team_col, 240_000.0, 38.0, 0.14);
             }
         }
 
-        // 3c. Active Factory Overhead Gantry Assembly Beams onto the materializing hologram!
+        // 3c. Active Factory Overhead Gantry Assembly Beams & welding spark showers!
         if def.is_factory && !e.queue.is_empty() {
             let fp = (def.footprint.to_f64() as f32).max(10.0);
             let sweep = (t * 1.85 + e.id as f32 * 0.9).sin() * (fp * 0.32);
@@ -533,8 +544,39 @@ fn draw_systems_vfx(
             let focus = pad + Vec3::new((t * 3.4 + e.id as f32).sin() * 2.2, (t * 2.1).cos().abs() * 2.4, sweep * 0.55);
             fx.push_beam(left, focus, team_rgb, 0.65);
             fx.push_beam(right, focus, team_rgb, 0.65);
-            if !pb.paused && ((world.tick + e.id) % 6 == 0) {
+            if !pb.paused && ((world.tick + e.id) % 4 == 0) {
                 fx.weld_spark(focus, e.owner.0 as usize);
+            }
+        }
+
+        // 3c2. Power Generator crackling plasma containment arcs inside the spinning reactor core!
+        if def.energy_rate > vp_sim::Fixed::from_int(150) && def.is_structure {
+            let ph = t * 5.2 + e.id as f32 * 1.9;
+            let r_core = if def.energy_rate > vp_sim::Fixed::from_int(900) { 4.2 } else { 2.4 };
+            let core_h = if def.energy_rate > vp_sim::Fixed::from_int(900) { 7.5 } else { 4.8 };
+            let center = ground(e.body, e.pos, core_h);
+            let a = center + Vec3::new(ph.cos() * r_core, (ph * 1.7).sin() * 1.1, ph.sin() * r_core);
+            let b = center + Vec3::new((ph + 2.4).cos() * r_core, -(ph * 1.3).cos() * 1.1, (ph + 2.4).sin() * r_core);
+            let arc_rgb = [team_rgb[0] * 0.8 + 0.35, team_rgb[1] * 0.9 + 0.25, team_rgb[2] * 0.9 + 0.35];
+            fx.push_beam(a, b, arc_rgb, 0.32);
+        }
+
+        // 3c3. Radar expanding translucent 3D scan pulse ring radiating outward periodically!
+        if def.radar_range > vp_sim::Fixed::from_int(120) && def.is_structure {
+            let cycle = (t * 0.42 + (e.id as f32 * 0.37)) % 1.0;
+            if cycle < 0.72 {
+                let k = cycle / 0.72;
+                let max_r = (def.radar_range.to_f64() as f32 * 0.24).clamp(24.0, 56.0);
+                let pulse_r = 4.0 + k * max_r;
+                let a = (1.0 - k).powf(1.5) * 0.34;
+                let rp = ground(e.body, e.pos, 3.8);
+                draw_ring_xz(
+                    &mut gizmos,
+                    rp,
+                    pulse_r,
+                    Color::srgba(team_rgb[0], team_rgb[1], team_rgb[2], a),
+                    24,
+                );
             }
         }
     }

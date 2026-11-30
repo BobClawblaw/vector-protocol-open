@@ -771,38 +771,38 @@ fn setup(
             bevy::anti_alias::fxaa::Fxaa::default(),
             bevy::pbr::ScreenSpaceAmbientOcclusion {
                 quality_level: bevy::pbr::ScreenSpaceAmbientOcclusionQualityLevel::High,
-                radius: 1.8,
-                constant_object_thickness: 0.45,
+                radius: 2.4,
+                constant_object_thickness: 0.42,
             },
             Tonemapping::TonyMcMapface,
             bevy::render::view::ColorGrading {
                 global: bevy::render::view::ColorGradingGlobal {
-                    exposure: 0.06,
-                    temperature: 0.02,
-                    tint: -0.01,
+                    exposure: 0.05,
+                    temperature: 0.025,
+                    tint: -0.008,
                     hue: 0.0,
-                    post_saturation: 1.07,
+                    post_saturation: 1.01,
                     ..default()
                 },
                 shadows: bevy::render::view::ColorGradingSection {
-                    saturation: 1.08,
-                    contrast: 0.96,
-                    gamma: 1.04,
-                    gain: 1.04,
+                    saturation: 1.06,
+                    contrast: 0.98,
+                    gamma: 1.03,
+                    gain: 1.03,
                     lift: 0.005,
                 },
                 midtones: bevy::render::view::ColorGradingSection {
-                    saturation: 1.05,
-                    contrast: 1.03,
+                    saturation: 1.02,
+                    contrast: 1.04,
                     gamma: 1.0,
                     gain: 1.02,
                     lift: 0.0,
                 },
                 highlights: bevy::render::view::ColorGradingSection {
-                    saturation: 1.02,
-                    contrast: 1.02,
+                    saturation: 0.98,
+                    contrast: 1.03,
                     gamma: 1.0,
-                    gain: 1.03,
+                    gain: 1.04,
                     lift: 0.0,
                 },
             },
@@ -834,10 +834,20 @@ fn setup(
             Transform::default(),
         ))
         .id();
-    if let Some(sky) = planet::skybox_cubemap(pb.log.header.seed, &mut images) {
+    let sky_opt = if pb.replayer.world.bodies.len() == 1 {
+        planet::atmosphere_skybox(&style, &mut images)
+            .or_else(|| planet::skybox_cubemap(pb.log.header.seed, &mut images))
+    } else {
+        planet::skybox_cubemap(pb.log.header.seed, &mut images)
+    };
+    if let Some(sky) = sky_opt {
         commands.entity(cam).insert(bevy::light::Skybox {
             image: Some(sky),
-            brightness: 420.0,
+            brightness: if pb.replayer.world.bodies.len() == 1 && style.atmosphere.is_some() {
+                860.0
+            } else {
+                420.0
+            },
             rotation: Quat::IDENTITY,
         });
     }
@@ -2899,9 +2909,15 @@ fn animation_rate(
     mut rate: ResMut<skin::AnimationRate>,
 ) {
     let debug = std::env::var("VP_DEBUG_MODELS").is_ok();
+    let match_over = pb.replayer.world.outcome.is_some() || pb.replayer.done();
     if let Some(r) = recorder {
         if !r.ready_to_step() || pb.paused {
             rate.0 = 0.0;
+        } else if match_over {
+            // Smooth real-time cinematic settle during post-match victory hold (never 8x fast-forward!)
+            let real_dt = time.delta_secs().max(1e-4);
+            let target_dt = 1.0 / r.fps as f32;
+            rate.0 = (0.65 * (target_dt / real_dt)).clamp(0.05, 1.5);
         } else {
             let real_dt = time.delta_secs().max(1e-4);
             let target_dt = 1.0 / r.fps as f32;
@@ -2909,7 +2925,13 @@ fn animation_rate(
         }
         return;
     }
-    rate.0 = if pb.paused && !debug { 0.0 } else { pb.speed };
+    rate.0 = if pb.paused && !debug {
+        0.0
+    } else if match_over {
+        0.65
+    } else {
+        pb.speed
+    };
 }
 
 fn main() {

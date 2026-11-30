@@ -202,18 +202,29 @@ pub fn crush_trees(
         }
     }
 
-    // Animate toppling trees cleanly down into the soil.
+    // Animate toppling crushed trees AND gentle living alpine wind sway on all standing foliage!
     let dt = time.delta_secs().min(0.05) * pb.speed.clamp(0.5, 4.0);
+    let wind_t = time.elapsed_secs();
     for (mut t, mut tf, mut vis) in &mut trees {
-        if t.crushed_at.is_some() && t.fall_t < 1.0 {
-            t.fall_t = (t.fall_t + dt * 2.4).min(1.0);
-            let s = t.fall_t * t.fall_t;
-            let angle = s * 1.45;
-            tf.rotation = Quat::from_axis_angle(t.fall_axis, angle) * t.base_rot;
-            tf.scale = t.base_scale * (1.0 - s * 0.85).max(0.05);
-            if t.fall_t >= 1.0 {
-                *vis = Visibility::Hidden;
+        if t.crushed_at.is_some() {
+            if t.fall_t < 1.0 {
+                t.fall_t = (t.fall_t + dt * 2.4).min(1.0);
+                let s = t.fall_t * t.fall_t;
+                let angle = s * 1.45;
+                tf.rotation = Quat::from_axis_angle(t.fall_axis, angle) * t.base_rot;
+                tf.scale = t.base_scale * (1.0 - s * 0.85).max(0.05);
+                if t.fall_t >= 1.0 {
+                    *vis = Visibility::Hidden;
+                }
             }
+        } else {
+            // Spatial wind wave synced with our curl-noise smoke crosswind (+X, -Z)
+            let p = tf.translation;
+            let gust = (wind_t * 1.45 + p.x * 0.022 - p.z * 0.018).sin() * 0.028
+                + (wind_t * 2.6 + p.x * 0.06 + p.z * 0.05).cos() * 0.012;
+            let sway_z = -gust;
+            let sway_x = -gust * 0.55;
+            tf.rotation = Quat::from_euler(EulerRot::XYZ, sway_x, 0.0, sway_z) * t.base_rot;
         }
     }
 }
@@ -306,9 +317,22 @@ pub fn spawn(
             }
             let yaw = hash(i, salt + 2) * std::f32::consts::TAU;
             let facing = e * yaw.cos() + nn * yaw.sin();
+            // Multi-species alpine grove mix on Earth: blend pines with golden-olive alpine birches & mossy shrubs!
+            let pick_species = hash(i, salt + 37);
+            let model_path = if style.name == "earth" && f.model.contains("pine_tree") {
+                if pick_species > 0.68 {
+                    "generated/models/props/alpine_birch.glb".to_string()
+                } else if pick_species < 0.22 {
+                    "generated/models/props/alpine_shrub.glb".to_string()
+                } else {
+                    f.model.clone()
+                }
+            } else {
+                f.model.clone()
+            };
             // Natural organic grove height/width variation & subtle wind lean
-            let s_xz = 0.74 + hash(i, salt + 41) * 0.62;
-            let s_y = s_xz * (0.88 + hash(i, salt + 43) * 0.32);
+            let s_xz = 0.78 + hash(i, salt + 41) * 0.64;
+            let s_y = s_xz * (0.88 + hash(i, salt + 43) * 0.34);
             let scale = Vec3::new(s_xz, s_y, s_xz);
             let lean_x = (hash(i, salt + 47) - 0.5) * 0.12;
             let lean_z = (hash(i, salt + 53) - 0.5) * 0.12;
@@ -317,7 +341,7 @@ pub fn spawn(
                 let rot = stand(at, dir) * Quat::from_euler(EulerRot::XYZ, lean_x, 0.0, lean_z);
                 let mut ec = commands.spawn((
                     WorldAssetRoot(
-                        assets.load(GltfAssetLabel::Scene(0).from_asset(f.model.clone())),
+                        assets.load(GltfAssetLabel::Scene(0).from_asset(model_path.clone())),
                     ),
                     Transform::from_translation(at)
                         .with_rotation(rot)

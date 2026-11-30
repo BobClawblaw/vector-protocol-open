@@ -1010,17 +1010,9 @@ fn draw_strategic_icons(
     mut q: Query<(&mut Transform, &mut Visibility)>,
     cam: Query<(&GlobalTransform, &Camera), With<crate::MainCamera>>,
 ) {
-    // Smoothly fade in strategic icons only when zoomed far out to tactical overview,
-    // keeping combat, army, Uplink, and base shots 100% pure animated 3D models.
+    // Smoothly fade in standard strategic icons at high tactical overview altitude,
+    // while keeping each faction's exclusive Commander Crest ALWAYS visible & unmistakable!
     let fade = ((rig.distance - 580.0) / 180.0).clamp(0.0, 1.0);
-    if fade <= 0.01 {
-        for (_, (e, _)) in &si.batches {
-            if let Ok((_, mut v)) = q.get_mut(*e) {
-                *v = Visibility::Hidden;
-            }
-        }
-        return;
-    }
     let Some((cam, _)) = cam.iter().find(|(_, c)| c.is_active) else {
         return;
     };
@@ -1029,6 +1021,7 @@ fn draw_strategic_icons(
     let world = &pb.replayer.world;
     let frac = pb.acc.clamp(0.0, 1.0);
     let icon_half = (rig.distance * 0.0115).clamp(2.8, 13.5);
+    let cmd_dir = format!("{}/generated/ui/strategic_icons", skin::assets_root());
 
     let mut groups: HashMap<String, Vec<([Vec3; 4], [f32; 4])>> = HashMap::new();
     for e in &world.entities {
@@ -1039,36 +1032,65 @@ fn draw_strategic_icons(
             continue;
         };
         let def = &world.roster.units[e.def];
-        let Some(path) = si
-            .paths
-            .entry(def.id.clone())
-            .or_insert_with(|| resolve_si_path(&def.id))
-            .clone()
-        else {
+        if !def.is_commander && fade <= 0.01 {
             continue;
+        }
+        let path = if def.is_commander {
+            let faction_file = if t.owner % 2 == 0 {
+                format!("{cmd_dir}/icon_si_commander_cyan.png")
+            } else {
+                format!("{cmd_dir}/icon_si_commander_amber.png")
+            };
+            if std::path::Path::new(&faction_file).is_file() {
+                faction_file
+            } else {
+                let Some(p) = si
+                    .paths
+                    .entry(def.id.clone())
+                    .or_insert_with(|| resolve_si_path(&def.id))
+                    .clone()
+                else {
+                    continue;
+                };
+                p
+            }
+        } else {
+            let Some(p) = si
+                .paths
+                .entry(def.id.clone())
+                .or_insert_with(|| resolve_si_path(&def.id))
+                .clone()
+            else {
+                continue;
+            };
+            p
         };
         let p = crate::place(t, frac);
         if (eye - p).y < -10.0 {
             continue;
         }
-        let scale = if def.is_commander {
-            1.45
-        } else if def.is_factory {
-            1.25
+        let (r, lift, alpha, boost) = if def.is_commander {
+            // Exclusive faction Commander Crest: prominent hovering emblem even up close,
+            // scaling smoothly into an unmistakable 2.25x prestige sigil at overview zoom!
+            let r_cmd = (rig.distance * 0.024).clamp(5.2, 27.5);
+            let l_cmd = t.size * 1.45 + r_cmd * 0.95;
+            let a_cmd = (0.86 + 0.14 * fade).clamp(0.86, 1.0);
+            (r_cmd, l_cmd, a_cmd, 2.05)
         } else {
-            1.0
+            let sc = if def.is_factory { 1.25 } else { 1.0 };
+            let r_u = icon_half * sc;
+            (r_u, t.size * 0.6 + r_u * 0.6, fade * 0.92, 1.4)
         };
-        let r = icon_half * scale;
-        let at = p + Vec3::Y * (t.size * 0.6 + r * 0.6);
+        let at = p + Vec3::Y * lift;
         let a = right * r;
         let b = up * r;
         let corners = [at - a - b, at + a - b, at + a + b, at - a + b];
         let c = TEAM[t.owner % 2].to_linear();
         let col = [
-            c.red * 1.4 + 0.15,
-            c.green * 1.4 + 0.15,
-            c.blue * 1.4 + 0.15,
-            fade * 0.92,
+            c.red * boost + if def.is_commander { 0.35 } else { 0.15 },
+            c.green * boost + if def.is_commander { 0.35 } else { 0.15 },
+            c.blue * boost + if def.is_commander { 0.35 } else { 0.15 },
+            alpha,
         ];
         groups.entry(path).or_default().push((corners, col));
     }

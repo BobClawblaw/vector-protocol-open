@@ -282,6 +282,28 @@ fn sd_strategic_icon(kind: &str, x: f32, y: f32) -> f32 {
             let core = r - 0.34;
             star.min(wing).min(spire).min(core)
         }
+        "commander_cyan" => {
+            // Exclusive Cyan Vanguard Aegis Crest:
+            // Prestige outer ring + swept triple delta wings + crowned vertical command spear
+            let outer_ring = (r - 0.86).abs() - 0.065;
+            let shield = (ax * 0.92 + y.abs() * 0.62 - 0.52).max(y - 0.58);
+            let wing_hi = sd_seg(ax, y, 0.14, -0.04, 0.82, -0.44) - 0.095;
+            let wing_lo = sd_seg(ax, y, 0.14, 0.22, 0.68, -0.02) - 0.075;
+            let spear = sd_seg(x, y, 0.0, -0.88, 0.0, 0.78) - 0.105;
+            let crown = sd_seg(ax, y, 0.0, -0.86, 0.36, -0.52) - 0.07;
+            outer_ring.min(shield).min(wing_hi).min(wing_lo).min(spear).min(crown)
+        }
+        "commander_amber" => {
+            // Exclusive Amber Dominion Solaris Crest:
+            // Notched imperial hex ring + twin horned predator blades + solar trident crown
+            let hex_ring = (sd_hex(x, y, 0.85)).abs() - 0.068;
+            let horn_l = sd_seg(ax, y, 0.22, -0.10, 0.76, -0.70) - 0.095;
+            let blade = sd_seg(ax, y, 0.16, 0.28, 0.80, 0.02) - 0.085;
+            let trident_c = sd_seg(x, y, 0.0, -0.84, 0.0, 0.72) - 0.115;
+            let core_dia = (ax + (y - 0.06).abs()) - 0.44;
+            let base_bar = sd_seg(ax, y, 0.0, 0.56, 0.46, 0.38) - 0.08;
+            hex_ring.min(horn_l).min(blade).min(trident_c).min(core_dia).min(base_bar)
+        }
         "factory_bot" | "factory_veh" | "factory_air" | "factory_sea" | "factory_adv" => {
             // Sleek chamfered hex-foundry frame + unique inner emblem
             let frame = sd_hex(x, y, 0.74).max(-sd_hex(x, y, 0.52));
@@ -516,6 +538,8 @@ fn gen_strategic_icons(out_dir: &Path) -> Result<(), String> {
     let sz = 128u32;
     let shapes = [
         "commander",
+        "commander_cyan",
+        "commander_amber",
         "factory_bot",
         "factory_veh",
         "factory_air",
@@ -555,19 +579,21 @@ fn gen_strategic_icons(out_dir: &Path) -> Result<(), String> {
         t * t * (3.0 - 2.0 * t)
     };
     for kind in shapes {
-        let mut px = vec![0u8; (sz * sz * 4) as usize];
-        for y in 0..sz {
-            for x in 0..sz {
-                let fx = (x as f32 + 0.5) / sz as f32 * 2.0 - 1.0;
-                let fy = (y as f32 + 0.5) / sz as f32 * 2.0 - 1.0;
+        let is_cmd = kind.starts_with("commander");
+        let icon_sz = if is_cmd { 256u32 } else { sz };
+        let mut px = vec![0u8; (icon_sz * icon_sz * 4) as usize];
+        for y in 0..icon_sz {
+            for x in 0..icon_sz {
+                let fx = (x as f32 + 0.5) / icon_sz as f32 * 2.0 - 1.0;
+                let fy = (y as f32 + 0.5) / icon_sz as f32 * 2.0 - 1.0;
                 let d = sd_strategic_icon(kind, fx, fy);
                 // Green = crisp team fill, Red = fill + bright rim, Alpha = dark shadow halo
-                let fill = smoothstep(0.025, -0.025, d);
-                let rim = smoothstep(0.055, 0.0, d.abs()) * 0.45;
-                let halo = smoothstep(0.145, 0.02, d);
-                let alpha = fill.max(halo * 0.88);
+                let fill = smoothstep(0.022, -0.022, d);
+                let rim = smoothstep(0.055, 0.0, d.abs()) * if is_cmd { 0.85 } else { 0.45 };
+                let halo = smoothstep(if is_cmd { 0.17 } else { 0.145 }, 0.018, d);
+                let alpha = fill.max(halo * if is_cmd { 0.96 } else { 0.88 });
                 if alpha > 0.004 {
-                    let i = ((y * sz + x) * 4) as usize;
+                    let i = ((y * icon_sz + x) * 4) as usize;
                     px[i] = byte((fill + rim).clamp(0.0, 1.0));
                     px[i + 1] = byte(fill);
                     px[i + 2] = byte(fill);
@@ -575,7 +601,7 @@ fn gen_strategic_icons(out_dir: &Path) -> Result<(), String> {
                 }
             }
         }
-        write_png(&dir.join(format!("icon_si_{kind}.png")), sz, sz, &px)?;
+        write_png(&dir.join(format!("icon_si_{kind}.png")), icon_sz, icon_sz, &px)?;
     }
     Ok(())
 }

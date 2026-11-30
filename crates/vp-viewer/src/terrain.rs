@@ -281,11 +281,12 @@ pub fn mountain_height(p: Vec3) -> f32 {
         return 0.0;
     }
 
-    // Multi-octave ridged multifractal spines + glacial erosion gullies (zero artificial stripes!)
-    let ridge_macro = sym_ridged(qw, 42.0, 4, 821);
-    let ridge_mid = sym_ridged(qw, 19.0, 3, 947);
-    let crag = 0.50 + 0.54 * ridge_macro + 0.18 * ridge_mid;
-    // Soft natural alpine erosion carve on flanks without sine-wave zebra grooves
+    // Multi-octave ridged multifractal spines + sharp hydraulic erosion couloirs
+    let ridge_macro = sym_ridged(qw, 40.0, 4, 821);
+    let ridge_mid = sym_ridged(qw, 18.0, 3, 947);
+    let ridge_fine = sym_ridged(qw, 9.5, 2, 1087);
+    // Steep hydraulic erosion gullies carved down upper flanks (sharp Dolomites/Rockies silhouette)
+    let crag = 0.36 + 0.66 * ridge_macro + 0.24 * ridge_mid + 0.10 * ridge_fine;
     let raw = peak_h * crag;
     raw * smooth(0.0, 0.12, mask)
 }

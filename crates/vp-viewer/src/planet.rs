@@ -182,10 +182,26 @@ pub fn skybox_cubemap(_seed: u64, images: &mut Assets<Image>) -> Option<Handle<I
     Some(images.add(cube))
 }
 
-/// Build a high-contrast procedural golden-hour sky/sun/ground cubemap matching
-/// this planet's lighting so clearcoat armor and water gleam with realistic reflections.
+/// Fast smooth 3D trigonometric cloud density in [0, 1] for atmospheric sky cubemaps.
+#[inline]
+fn sky_cloud_density(dir: Vec3) -> f32 {
+    if dir.y <= 0.02 {
+        return 0.0;
+    }
+    // Project onto an atmospheric cloud dome plane for natural perspective compression at horizon
+    let p = Vec2::new(dir.x, dir.z) / (dir.y + 0.24);
+    let w1 = (p.x * 1.15 + p.y * 0.78).sin() * (p.y * 1.05 - p.x * 0.62).cos();
+    let w2 = (p.x * 2.45 - p.y * 1.92 + 1.3).sin() * (p.x * 1.85 + p.y * 2.35 - 0.8).cos();
+    let w3 = (p.x * 5.2 + p.y * 4.7).sin() * (p.y * 5.6 - p.x * 4.1).cos();
+    let raw = 0.50 + 0.34 * w1 + 0.22 * w2 + 0.10 * w3;
+    let horizon_fade = ((dir.y - 0.02) / 0.22).clamp(0.0, 1.0);
+    ((raw - 0.48) / 0.36).clamp(0.0, 1.0) * horizon_fade
+}
+
+/// Build a 128x128 procedural golden-hour cumulus-cloud atmospheric sky cubemap matching
+/// this planet's lighting so metallic armor, cockpits, lakes, and the horizon look lifelike.
 fn cubemap(style: &crate::terrain::Style, sharp: bool) -> Image {
-    let n = 32usize;
+    let n = if sharp { 128usize } else { 32usize };
     let sun_dir = Vec3::new(0.56, 0.56, 0.61).normalize();
     let [sr, sg, sb] = style.sun;
     let [kr, kg, kb] = style.sky;
@@ -206,14 +222,36 @@ fn cubemap(style: &crate::terrain::Style, sharp: bool) -> Image {
                 let u = (x as f32 + 0.5) / n as f32 * 2.0 - 1.0;
                 let v = (y as f32 + 0.5) / n as f32 * 2.0 - 1.0;
                 let dir = (fwd + right * u + down * v).normalize();
-                let sky_t = (dir.y * 0.5 + 0.5).clamp(0.0, 1.0);
+                let sky_t = dir.y.clamp(0.0, 1.0);
                 let ground_t = (-dir.y).clamp(0.0, 1.0);
-                let horiz = (1.0 - dir.y.abs()).powf(2.6);
+                let horiz = (1.0 - dir.y.abs()).powf(2.4);
                 let sdot = dir.dot(sun_dir).max(0.0);
-                let sun_spot = sdot.powf(if sharp { 36.0 } else { 3.5 }) * if sharp { 1.8 } else { 0.55 };
-                let r = (0.09 + kr * 0.36 * sky_t + atmo[0] * 0.34 * horiz + 0.14 * ground_t + sr * sun_spot).min(1.0);
-                let g = (0.11 + kg * 0.42 * sky_t + atmo[1] * 0.34 * horiz + 0.18 * ground_t + sg * sun_spot).min(1.0);
-                let b = (0.14 + kb * 0.56 * sky_t + atmo[2] * 0.40 * horiz + 0.12 * ground_t + sb * sun_spot).min(1.0);
+                let mie = sdot.powf(5.0);
+                let sun_spot = sdot.powf(if sharp { 96.0 } else { 4.5 }) * if sharp { 2.4 } else { 0.60 };
+
+                // Base Rayleigh zenith-to-horizon atmospheric gradient
+                let mut r = 0.16 + kr * 0.34 * sky_t + (atmo[0] * 0.42 + 0.24) * horiz + 0.18 * ground_t;
+                let mut g = 0.24 + kg * 0.40 * sky_t + (atmo[1] * 0.44 + 0.28) * horiz + 0.22 * ground_t;
+                let mut b = 0.36 + kb * 0.54 * sky_t + (atmo[2] * 0.48 + 0.34) * horiz + 0.26 * ground_t;
+
+                // Warm Mie scattering halo toward the golden-hour sun
+                r += sr * (mie * 0.38 + sun_spot);
+                g += sg * (mie * 0.26 + sun_spot * 0.92);
+                b += sb * (mie * 0.12 + sun_spot * 0.78);
+
+                // Sunlit cumulus cloud banks in the upper sky dome
+                if sharp && style.atmosphere.is_some() {
+                    let c = sky_cloud_density(dir);
+                    if c > 0.01 {
+                        let c_lit = 0.65 + 0.45 * sdot;
+                        let cr = (0.76 + 0.28 * sr) * c_lit;
+                        let cg = (0.76 + 0.22 * sg) * c_lit;
+                        let cb = (0.80 + 0.14 * sb) * c_lit;
+                        r = r + (cr - r) * (c * 0.72);
+                        g = g + (cg - g) * (c * 0.72);
+                        b = b + (cb - b) * (c * 0.72);
+                    }
+                }
                 data.extend_from_slice(&[to_u8(r), to_u8(g), to_u8(b), 255]);
             }
         }
@@ -237,12 +275,19 @@ fn cubemap(style: &crate::terrain::Style, sharp: bool) -> Image {
     img
 }
 
+/// Atmospheric golden-hour skybox cubemap for habitable planets so the horizon
+/// melts cleanly into luminous clouds and aerial haze instead of a dark space void.
+pub fn atmosphere_skybox(style: &crate::terrain::Style, images: &mut Assets<Image>) -> Option<Handle<Image>> {
+    style.atmosphere.as_ref()?;
+    Some(images.add(cubemap(style, true)))
+}
+
 /// Procedural sky/sun/ground IBL light matching the planet's palette.
 pub fn env_light(style: &crate::terrain::Style, images: &mut Assets<Image>) -> EnvironmentMapLight {
     EnvironmentMapLight {
         diffuse_map: images.add(cubemap(style, false)),
         specular_map: images.add(cubemap(style, true)),
-        intensity: 620.0,
+        intensity: 680.0,
         ..default()
     }
 }

@@ -317,18 +317,29 @@ fn update(
         }
     }
 
-    // 4. Commanders (bright crosshairs so both leaders are unmistakable)
+    // 4. Exclusive Faction Commander Emblems on Minimap:
+    //    Cyan = ringed Aegis diamond cross; Amber = ringed Solaris predator star
     for (cx, cy, o) in commanders {
-        let col = if o == 0 {
-            [180, 255, 255, 255]
+        if o == 0 {
+            let col = [140, 255, 255, 255];
+            draw_ring(buf, cx, cy, 5, col);
+            for d in -4..=4 {
+                set_px(buf, cx + d, cy, col);
+                set_px(buf, cx, cy + d, col);
+            }
+            fill_rect(buf, cx, cy, 1, [255, 255, 255, 255]);
         } else {
-            [255, 235, 140, 255]
-        };
-        for d in -3..=3 {
-            set_px(buf, cx + d, cy, col);
-            set_px(buf, cx, cy + d, col);
+            let col = [255, 210, 75, 255];
+            draw_ring(buf, cx, cy, 5, col);
+            for d in -4..=4 {
+                set_px(buf, cx + d, cy + d, col);
+                set_px(buf, cx + d, cy - d, col);
+            }
+            for d in -3..=3 {
+                set_px(buf, cx, cy + d, [255, 245, 190, 255]);
+            }
+            fill_rect(buf, cx, cy, 1, [255, 255, 255, 255]);
         }
-        fill_rect(buf, cx, cy, 1, [255, 255, 255, 255]);
     }
 
     // 5. Live camera viewport rectangles: crisp white = Cam 1, cyan = Cam 2 (PiP)!
