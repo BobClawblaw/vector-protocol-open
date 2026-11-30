@@ -24,25 +24,30 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let v = normalize(view.world_position - wp);
     let fresnel = pow(1.0 - clamp(dot(up, v), 0.0, 1.0), 3.0);
 
-    // Subtle animated shoreline foam where vertex alpha tapers near the bank
+    // Subtle animated shoreline foam & shallow turquoise gradient where vertex alpha tapers
     if foam_on > 0.5 {
         let a = pbr_input.material.base_color.a;
         let shore_band = smoothstep(0.02, 0.28, a) * (1.0 - smoothstep(0.32, 0.72, a));
-        let wave = 0.5 + 0.5 * sin(wp.x * 0.55 + wp.z * 0.45 + t * 2.2)
-            * cos(wp.y * 0.5 - wp.x * 0.35 - t * 1.7);
-        let foam = shore_band * smoothstep(0.28, 0.85, wave) * 0.55;
+        let shallow = 1.0 - smoothstep(0.08, 0.78, a);
+        let wave = 0.5 + 0.5 * sin(wp.x * 0.55 + wp.z * 0.45 + t * 2.4)
+            * cos(wp.z * 0.50 - wp.x * 0.35 - t * 1.8);
+        let foam = shore_band * smoothstep(0.24, 0.82, wave) * 0.68;
+        let water_tinted = mix(pbr_input.material.base_color.rgb, vec3(0.14, 0.58, 0.68), shallow * 0.55);
         pbr_input.material.base_color = vec4(
-            mix(pbr_input.material.base_color.rgb, vec3(0.82, 0.93, 0.98), foam),
-            clamp(a + foam * 0.45, 0.0, 1.0),
+            mix(water_tinted, vec3(0.88, 0.96, 1.0), foam),
+            clamp(a + foam * 0.48, 0.0, 1.0),
         );
-        // Subtle sky-tinted specular lift + crisp sun glint at grazing angles
-        pbr_input.material.reflectance = vec3<f32>(mix(0.72, 1.0, fresnel));
+        // Counter-scrolling animated ripple micro-normals for liquid sunlight sparkle
+        let r1 = sin(wp.x * 0.42 + wp.z * 0.28 + t * 2.1);
+        let r2 = cos(wp.z * 0.48 - wp.x * 0.34 - t * 1.7);
+        pbr_input.N = normalize(pbr_input.N + vec3(r1 * 0.075, 0.0, r2 * 0.075));
+        pbr_input.material.perceptual_roughness = mix(0.14, 0.45, foam);
+        pbr_input.material.reflectance = vec3<f32>(mix(0.78, 1.0, fresnel));
         let sun_dir = normalize(vec3(0.45, 0.42, 0.78));
         let h = normalize(sun_dir + v);
-        let ripple = 0.5 + 0.5 * sin(wp.x * 0.38 - wp.z * 0.29 + t * 1.6);
-        let glint = pow(max(dot(up, h), 0.0), 48.0) * (0.35 + 0.35 * ripple);
+        let glint = pow(max(dot(pbr_input.N, h), 0.0), 64.0) * (0.55 + 0.45 * wave);
         pbr_input.material.emissive = vec4(
-            pbr_input.material.emissive.rgb + vec3(0.95, 0.90, 0.78) * glint * 0.45,
+            pbr_input.material.emissive.rgb + vec3(1.0, 0.94, 0.80) * glint * 0.75,
             1.0,
         );
     } else if foam_on < -0.5 {

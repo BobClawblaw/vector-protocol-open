@@ -90,13 +90,35 @@ fn image(w: u32, h: u32, px: Vec<u8>, format: TextureFormat) -> Image {
     )
 }
 
-/// Bake one team's material from the model's three maps, following the unit
-/// shader. None when the model has no maps beside it (it keeps its glTF material).
+/// Choose the procedural PBR material class atlas for a unit model path.
+fn atlas_class_for(model: &str) -> &'static str {
+    if model.contains("/commanders/") || model.contains("bot_") || model.contains("assault_bot") || model.contains("fabrication_bot") {
+        "mech"
+    } else if model.contains("/air/") || model.contains("/orbital/") {
+        "aero"
+    } else if model.contains("tank_") || model.contains("/sea/") || model.contains("aa_missile_vehicle") || model.contains("land_scout") || model.contains("fabrication_vehicle") {
+        "armor"
+    } else {
+        "struct"
+    }
+}
+
+/// Bake one team's PBR material from sibling maps or the shared class PBR+Normal atlas.
 fn bake(model: &str, team: usize, images: &mut Assets<Image>) -> Option<StandardMaterial> {
-    let base = format!("{}/{}", assets_root(), model.trim_end_matches(".glb"));
+    let root = assets_root();
+    let sibling = format!("{root}/{}", model.trim_end_matches(".glb"));
+    let class_base = format!("{root}/generated/textures/units/{}", atlas_class_for(model));
+    let base = if std::path::Path::new(&format!("{sibling}_diffuse.png")).exists() {
+        sibling
+    } else {
+        class_base
+    };
     let diffuse = Rgba::load(&format!("{base}_diffuse.png"))?;
     let mask = Rgba::load(&format!("{base}_mask.png"));
     let material = Rgba::load(&format!("{base}_material.png"));
+    let normal_img = Rgba::load(&format!("{base}_normal.png")).map(|n| {
+        images.add(image(n.w, n.h, n.px, TextureFormat::Rgba8Unorm))
+    });
     let (w, h) = (diffuse.w, diffuse.h);
     let (primary, secondary) = team_rgb(team);
     let n = (w * h * 4) as usize;
@@ -111,27 +133,27 @@ fn bake(model: &str, team: usize, images: &mut Assets<Image>) -> Option<Standard
                 .map_or([0.0, 0.5, 0.0, 1.0], |t| t.at(x, y, w, h));
             let i = ((y * w + x) * 4) as usize;
             for c in 0..3 {
-                // mix(grey, secondary, mask.g) then mix(.., primary, mask.r)
-                let mut team = 0.5 + (secondary[c] - 0.5) * m[1];
-                team += (primary[c] - team) * m[0];
-                // the shader's photoshop overlay
-                let mult = (2.0 * d[c]).clamp(0.0, 1.0);
-                let screen = 1.0 - 2.0 * (1.0 - d[c].clamp(0.5, 1.0)) * (1.0 - team);
-                let v = mult * screen;
-                colour[i + c] = byte(v);
-                glow[i + c] = byte(v * m[2]);
+                // Blend dark neutral chassis -> rich saturated team armor without white washout!
+                let base_tone = d[c];
+                let pri_col = (base_tone * 0.85 * primary[c] * 1.18).clamp(0.0, 1.0);
+                let sec_col = (base_tone * 0.90 * secondary[c] * 1.15).clamp(0.0, 1.0);
+                let mut v = base_tone;
+                v = v + (sec_col - v) * m[1];
+                v = v + (pri_col - v) * m[0];
+                // Emissive core retains vivid bright team glow
+                let e_col = (0.35 + 0.65 * primary[c]) * m[2];
+                colour[i + c] = byte(if m[2] > 0.5 { e_col } else { v });
+                glow[i + c] = byte(e_col);
             }
             colour[i + 3] = 255;
             glow[i + 3] = 255;
-            // GGX alpha is 1 - 0.99 * gloss; perceptual roughness is its root.
-            // Unmasked specular reads as slightly matte armor rather than chalk.
+            // Rich metallic sheen with crisp specular edge highlights on armor plates.
             let rough = if mat[0] > 0.0 {
-                (1.0 - 0.94 * mat[1]).sqrt().clamp(0.18, 0.92)
+                (1.0 - 0.90 * mat[1]).sqrt().clamp(0.14, 0.66)
             } else {
-                0.86
+                0.70
             };
-            // Subtle metallic sheen so armor panels catch crisp sunlight.
-            let metal = mat[2].round() * mat[0] * 0.45;
+            let metal = mat[2] * mat[0] * 0.78;
             mr[i + 1] = byte(rough);
             mr[i + 2] = byte(metal);
             mr[i + 3] = 255;
@@ -139,9 +161,10 @@ fn bake(model: &str, team: usize, images: &mut Assets<Image>) -> Option<Standard
     }
     Some(StandardMaterial {
         base_color_texture: Some(images.add(image(w, h, colour, TextureFormat::Rgba8UnormSrgb))),
+        normal_map_texture: normal_img,
         emissive_texture: Some(images.add(image(w, h, glow, TextureFormat::Rgba8UnormSrgb))),
-        // Crisp glowing unit lamps/cores without nuclear bloom washout.
-        emissive: LinearRgba::rgb(2.0, 2.0, 2.0) * 7.5,
+        // Luminous HDR team plasma cores, visors, build pads, and thrusters!
+        emissive: LinearRgba::rgb(2.6, 2.6, 2.6) * 5.2,
         metallic_roughness_texture: Some(images.add(image(w, h, mr, TextureFormat::Rgba8Unorm))),
         metallic: 1.0,
         perceptual_roughness: 1.0,

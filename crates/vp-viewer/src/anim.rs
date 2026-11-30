@@ -930,6 +930,308 @@ fn corpses(
     }
 }
 
+/// Per-entity runtime state for smooth 60fps articulated procedural animation
+/// across all multi-node `vp-forge` GLB models (`body`, `turret`, `barrel`,
+/// `leg_l/r`, `leg_fl/fr/bl/br`, `arm_l/r`, `rotor_l/r`, `radar_dish`,
+/// `spin_ring`, `spin_ring2`, `drill`, `gantry`).
+#[derive(Component)]
+pub struct ProcAnim {
+    walk_phase: f32,
+    move_blend: f32,
+    turret_yaw: f32,
+    recoil: f32,
+    spin: f32,
+    bank: f32,
+    gantry_phase: f32,
+    prev_fwd: Vec3,
+    seed: f32,
+}
+
+impl ProcAnim {
+    fn new(id: u32) -> Self {
+        let seed = ((id.wrapping_mul(2654435761) >> 16) as f32 / 65535.0) * std::f32::consts::TAU;
+        Self {
+            walk_phase: seed,
+            move_blend: 0.0,
+            turret_yaw: 0.0,
+            recoil: 0.0,
+            spin: seed,
+            bank: 0.0,
+            gantry_phase: seed,
+            prev_fwd: Vec3::Z,
+            seed,
+        }
+    }
+}
+
+/// Smoothly animate every articulated multi-node unit model every frame.
+#[allow(clippy::too_many_arguments)]
+pub fn procedural_animate(
+    mut commands: Commands,
+    pb: Res<Playback>,
+    tracking: Res<Tracking>,
+    time: Res<Time>,
+    rate: Res<crate::skin::AnimationRate>,
+    mut roots: Query<(&Bones, &GlobalTransform, Option<&mut ProcAnim>), With<ModelLook>>,
+    mut locals: Query<&mut Transform>,
+) {
+    let dt = (time.delta_secs() * rate.0).min(0.06);
+    let world = &pb.replayer.world;
+    let frac = pb.acc.clamp(0.0, 1.0);
+    let fired: std::collections::HashSet<u32> = pb.shots.iter().map(|s| s.attacker).collect();
+
+    for e in &world.entities {
+        let Some(tr) = tracking.0.get(&e.id) else {
+            continue;
+        };
+        let Ok((bones, root_g, proc_opt)) = roots.get_mut(tr.entity) else {
+            continue;
+        };
+        let Some(mut pa) = proc_opt else {
+            commands.entity(tr.entity).insert(ProcAnim::new(e.id));
+            continue;
+        };
+
+        let def = &world.roster.units[e.def];
+        let speed = tr.to.distance(tr.from) * vp_sim::TICKS_PER_SECOND as f32;
+        let is_moving = speed > 0.25 && !e.under_construction;
+        let target_blend = if is_moving { 1.0 } else { 0.0 };
+        pa.move_blend += (target_blend - pa.move_blend) * (dt * 9.0).min(1.0);
+
+        if !e.under_construction {
+            let stride_rate = (speed * 0.42).clamp(2.5, 11.5);
+            pa.walk_phase = (pa.walk_phase + dt * stride_rate * pa.move_blend.max(0.05))
+                % std::f32::consts::TAU;
+            pa.spin = (pa.spin + dt) % 10000.0;
+        }
+
+        // Recoil kick & smooth spring return
+        if fired.contains(&e.id) {
+            pa.recoil = 1.0;
+        }
+        pa.recoil = (pa.recoil - dt * 4.2).max(0.0);
+
+        // Compute world forward & turn rate for aircraft banking and turret aiming
+        let root_rot = root_g.rotation();
+        let root_pos = root_g.translation();
+        let root_fwd = (root_rot * Vec3::Z).normalize_or_zero();
+        let root_right = (root_rot * Vec3::X).normalize_or_zero();
+        let root_up = (root_rot * Vec3::Y).normalize_or_zero();
+
+        if dt > 1e-4 {
+            let turn_sin = root_up.dot(pa.prev_fwd.cross(root_fwd));
+            let target_bank = (-turn_sin / dt.max(0.016) * 0.22).clamp(-0.68, 0.68);
+            pa.bank += (target_bank - pa.bank) * (dt * 6.5).min(1.0);
+            pa.prev_fwd = root_fwd;
+        }
+
+        // Aim target (enemy target, or foundation under construction for fabbers)
+        let build_target = match e.order {
+            Order::Build(id) => world
+                .entity(id)
+                .filter(|b| b.under_construction && world.in_build_range(e, b))
+                .map(|b| b.id),
+            _ => None,
+        };
+        let target_pos = e
+            .target
+            .filter(|&id| world.entity(id).is_some())
+            .or(build_target)
+            .and_then(|id| tracking.0.get(&id).map(|o| crate::place(o, frac)));
+
+        let desired_yaw = if let (false, Some(tp)) = (e.under_construction, target_pos) {
+            let to = tp - root_pos;
+            let flat = to - root_up * to.dot(root_up);
+            if flat.length_squared() > 1e-3 {
+                let f = flat.normalize();
+                root_right.dot(f).atan2(root_fwd.dot(f))
+            } else {
+                0.0
+            }
+        } else if def.is_structure && !def.weapons.is_empty() && !e.under_construction {
+            // Subtle alert sentry scan on idle defense turrets
+            (pa.spin * 0.55 + pa.seed).sin() * 0.52
+        } else {
+            0.0
+        };
+
+        // Shortest-arc smooth turret rotation
+        let mut diff = (desired_yaw - pa.turret_yaw).rem_euclid(std::f32::consts::TAU);
+        if diff > std::f32::consts::PI {
+            diff -= std::f32::consts::TAU;
+        }
+        let max_slew = 4.6 * dt;
+        pa.turret_yaw += diff.clamp(-max_slew, max_slew);
+
+        let set_part = |name: &str, locals: &mut Query<&mut Transform>, f: &dyn Fn(&Transform) -> Transform| {
+            if let Some(ent) = bones.get(name)
+                && let Some(rest) = bones.rest.get(&ent)
+                && let Ok(mut t) = locals.get_mut(ent)
+            {
+                *t = f(rest);
+            }
+        };
+
+        let is_biped = bones.get("leg_l").is_some();
+        let is_spider = bones.get("leg_fl").is_some();
+        let is_air = def.is_air;
+        let is_naval = def.is_naval;
+
+        // 1. Bipedal legs (stride + foot lift)
+        if is_biped {
+            let swing = pa.walk_phase.sin() * 0.56 * pa.move_blend;
+            let lift_l = pa.walk_phase.cos().max(0.0) * 0.28 * pa.move_blend;
+            let lift_r = (-pa.walk_phase.cos()).max(0.0) * 0.28 * pa.move_blend;
+            set_part("leg_l", &mut locals, &|r| {
+                let mut t = *r;
+                t.translation.y += lift_l;
+                t.rotation = r.rotation * Quat::from_rotation_x(swing);
+                t
+            });
+            set_part("leg_r", &mut locals, &|r| {
+                let mut t = *r;
+                t.translation.y += lift_r;
+                t.rotation = r.rotation * Quat::from_rotation_x(-swing);
+                t
+            });
+        }
+
+        // 2. Tetrapod spider legs (diagonal alternating scuttling gait)
+        if is_spider {
+            let s1 = pa.walk_phase.sin() * 0.36 * pa.move_blend;
+            let l1 = pa.walk_phase.cos().max(0.0) * 0.22 * pa.move_blend;
+            let l2 = (-pa.walk_phase.cos()).max(0.0) * 0.22 * pa.move_blend;
+            for (nm, dir, lift) in [
+                ("leg_fl", s1, l1),
+                ("leg_br", s1, l1),
+                ("leg_fr", -s1, l2),
+                ("leg_bl", -s1, l2),
+            ] {
+                set_part(nm, &mut locals, &|r| {
+                    let mut t = *r;
+                    t.translation.y += lift;
+                    t.rotation = r.rotation * Quat::from_rotation_y(dir);
+                    t
+                });
+            }
+        }
+
+        // 3. Body motion: walker bob/lean, aircraft banking/hover, naval swell
+        set_part("body", &mut locals, &|r| {
+            let mut t = *r;
+            if is_biped || is_spider {
+                let bob = (pa.walk_phase * 2.0).sin().abs() * 0.22 * pa.move_blend;
+                let breathe = (pa.spin * 2.1 + pa.seed).sin() * 0.05 * (1.0 - pa.move_blend);
+                let lean = 0.08 * pa.move_blend;
+                let sway = pa.walk_phase.sin() * 0.04 * pa.move_blend;
+                t.translation.y += bob + breathe;
+                t.rotation = r.rotation * Quat::from_euler(EulerRot::YXZ, 0.0, lean, sway);
+            } else if is_air {
+                let hover = (pa.spin * 3.0 + pa.seed).sin() * 0.32;
+                let pitch = (speed * 0.004).clamp(0.0, 0.14);
+                t.translation.y += hover;
+                t.rotation = r.rotation * Quat::from_euler(EulerRot::YXZ, 0.0, pitch, pa.bank);
+            } else if is_naval {
+                let roll = (pa.spin * 1.4 + pa.seed).sin() * 0.045;
+                let pitch = (pa.spin * 1.9 + pa.seed).cos() * 0.025;
+                t.rotation = r.rotation * Quat::from_euler(EulerRot::YXZ, 0.0, pitch, roll);
+            }
+            t
+        });
+
+        // 4. Independent turret / mech upper torso tracking
+        set_part("turret", &mut locals, &|r| {
+            let mut t = *r;
+            t.rotation = r.rotation * Quat::from_rotation_y(pa.turret_yaw);
+            t
+        });
+
+        // 5. Mech weapon arms (counter-swing while walking, raise/kick when firing)
+        if is_biped {
+            let swing = pa.walk_phase.sin() * 0.34 * pa.move_blend;
+            let aim_hold = if target_pos.is_some() { 0.25 } else { 1.0 };
+            let kick = -pa.recoil * 0.22;
+            set_part("arm_l", &mut locals, &|r| {
+                let mut t = *r;
+                t.rotation = r.rotation * Quat::from_rotation_x(-swing * aim_hold);
+                t
+            });
+            set_part("arm_r", &mut locals, &|r| {
+                let mut t = *r;
+                t.rotation = r.rotation * Quat::from_rotation_x(swing * aim_hold + kick);
+                t
+            });
+        }
+
+        // 6. Recoiling gun barrels
+        let kick_dist = (def.radius.to_f64() as f32 * 0.24).clamp(0.35, 1.35) * pa.recoil;
+        if kick_dist > 1e-4 || pa.recoil == 0.0 {
+            set_part("barrel", &mut locals, &|r| {
+                let mut t = *r;
+                t.translation.z -= kick_dist;
+                t
+            });
+        }
+
+        // 7. High-RPM VTOL lift rotors
+        for (nm, dir) in [("rotor", 1.0f32), ("rotor_l", 1.0), ("rotor_r", -1.0)] {
+            set_part(nm, &mut locals, &|r| {
+                let mut t = *r;
+                t.rotation = r.rotation * Quat::from_rotation_y(pa.spin * 22.0 * dir);
+                t
+            });
+        }
+
+        // 8. Continuous 360-degree radar dish sweep
+        set_part("radar_dish", &mut locals, &|r| {
+            let mut t = *r;
+            t.rotation = r.rotation * Quat::from_rotation_y(pa.spin * 1.9);
+            t
+        });
+
+        // 9. Counter-rotating glowing reactor / portal / orbital rings
+        set_part("spin_ring", &mut locals, &|r| {
+            let mut t = *r;
+            t.rotation = r.rotation * Quat::from_rotation_y(pa.spin * 1.45);
+            t
+        });
+        set_part("spin_ring2", &mut locals, &|r| {
+            let mut t = *r;
+            t.rotation = r.rotation
+                * Quat::from_euler(EulerRot::YXZ, -pa.spin * 2.1, 0.28, (pa.spin * 1.1).sin() * 0.22);
+            t
+        });
+
+        // 10. Pumping vertical core extractor drill
+        set_part("drill", &mut locals, &|r| {
+            let mut t = *r;
+            if !e.under_construction {
+                t.translation.y += (pa.spin * 2.8).sin() * 0.55;
+                t.rotation = r.rotation * Quat::from_rotation_y(pa.spin * 2.4);
+            }
+            t
+        });
+
+        // 11. Active factory overhead fabrication gantry sweep
+        if bones.get("gantry").is_some() {
+            let active = def.is_factory && !e.queue.is_empty() && !e.under_construction;
+            if active {
+                pa.gantry_phase = (pa.gantry_phase + dt * 1.85) % std::f32::consts::TAU;
+            }
+            let sweep = if active {
+                pa.gantry_phase.sin() * (def.footprint.to_f64() as f32 * 0.34)
+            } else {
+                0.0
+            };
+            set_part("gantry", &mut locals, &|r| {
+                let mut t = *r;
+                t.translation.z += sweep;
+                t
+            });
+        }
+    }
+}
+
 pub struct AnimPlugin;
 
 impl Plugin for AnimPlugin {
@@ -939,7 +1241,7 @@ impl Plugin for AnimPlugin {
         app.init_resource::<Anims>()
             .add_systems(
                 Update,
-                (find_bones, drive, corpses)
+                (find_bones, drive, procedural_animate, corpses)
                     .chain()
                     .after(crate::sync_entities)
                     .after(crate::animation_rate)

@@ -1,36 +1,78 @@
-//! Pure-Rust procedural hard-surface PBR 3D glTF 2.0 (`.glb`) generator + UV material maps.
+//! Pure-Rust procedural hard-surface PBR 3D glTF 2.0 (`.glb`) articulated model generator.
 //!
 //! Coordinate convention: glTF Y-up (`+Y` up, `+Z` forward, `+X` right).
-//! Every unit GLB uses a 4-quadrant UV atlas matching its sibling `_diffuse.png`,
-//! `_mask.png` (R=primary team, G=secondary team, B=emissive glow), and `_material.png`
-//! (R=specular, G=gloss, B=metallic) so `vp-viewer/src/skin.rs` bakes crisp Cyan/Amber
-//! metallic armor and glowing cores automatically.
+//! Every unit GLB is a multi-node hierarchical scene with named animated sub-parts:
+//! - `body`: main sloped chassis / hull / fuselage
+//! - `turret`: yaw-tracking weapon turret or upper mech torso + visor
+//! - `barrel`: recoiling cannons / railguns / missile launchers (child of `turret`)
+//! - `leg_l`, `leg_r`: hip-pivoted bipedal mech legs (or `leg_fl`/`leg_fr`/`leg_bl`/`leg_br` for quads)
+//! - `arm_l`, `arm_r`: shoulder-pivoted mech weapon or fabrication arms
+//! - `rotor`, `rotor_l`, `rotor_r`: high-RPM VTOL lift rotors
+//! - `radar_dish`: sweeping curved parabolic radar dish
+//! - `spin_ring`, `spin_ring2`: counter-rotating glowing reactor/portal rings
+//! - `drill`: reciprocating vertical extractor drill piston
+//! - `gantry`: sweeping overhead factory fabrication bridge
+//!
+//! Every unit uses a high-detail 512x512 4-quadrant sci-fi panel PBR atlas matching its
+//! sibling `_diffuse.png`, `_mask.png` (R=primary team, G=secondary team, B=emissive glow),
+//! and `_material.png` (R=specular, G=gloss, B=metallic).
 
 use crate::roster::UnitSpec;
 use serde_json::json;
+use std::f32::consts::{PI, TAU};
 use std::path::Path;
 
 #[derive(Clone, Copy)]
 enum MatQuad {
-    /// Gunmetal dark armor plating (low team tint, metallic panel lines).
+    /// Brushed dark gunmetal / titanium chassis plating with panel seams.
     Armor,
-    /// Primary team-colored hull plates (Cyan / Amber).
+    /// Primary team-colored sloped armor panels (Cyan / Amber).
     Primary,
-    /// Secondary darker team trim panels.
+    /// Secondary darker metallic team accent & trim plates.
     Secondary,
-    /// Glowing emissive core / visor / engine / weapon coil.
+    /// Bright glowing emissive reactor / visor / thruster / coil core.
     Glow,
 }
 
 impl MatQuad {
     fn uv_rect(self) -> (f32, f32, f32, f32) {
         match self {
-            MatQuad::Armor => (0.04, 0.04, 0.46, 0.46),
-            MatQuad::Primary => (0.54, 0.04, 0.96, 0.46),
-            MatQuad::Secondary => (0.04, 0.54, 0.46, 0.96),
-            MatQuad::Glow => (0.54, 0.54, 0.96, 0.96),
+            MatQuad::Armor => (0.03, 0.03, 0.47, 0.47),
+            MatQuad::Primary => (0.53, 0.03, 0.97, 0.47),
+            MatQuad::Secondary => (0.03, 0.53, 0.47, 0.97),
+            MatQuad::Glow => (0.53, 0.53, 0.97, 0.97),
         }
     }
+}
+
+fn sub3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn cross3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn norm3(v: [f32; 3]) -> [f32; 3] {
+    let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+    if l > 1e-6 {
+        [v[0] / l, v[1] / l, v[2] / l]
+    } else {
+        [0.0, 1.0, 0.0]
+    }
+}
+
+fn hash_str(s: &str) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h
 }
 
 struct MeshBuilder {
@@ -50,6 +92,31 @@ impl MeshBuilder {
         }
     }
 
+    fn is_empty(&self) -> bool {
+        self.idx.is_empty()
+    }
+
+    fn push_tri(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], q: MatQuad) {
+        let n = norm3(cross3(sub3(b, a), sub3(c, a)));
+        let base = self.pos.len() as u32;
+        let (u0, v0, u1, v1) = q.uv_rect();
+        let um = 0.5 * (u0 + u1);
+        self.pos.extend_from_slice(&[a, b, c]);
+        self.norm.extend_from_slice(&[n, n, n]);
+        self.uv.extend_from_slice(&[[u0, v0], [u1, v0], [um, v1]]);
+        self.idx.extend_from_slice(&[base, base + 1, base + 2]);
+    }
+
+    fn push_quad_auto(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], q: MatQuad) {
+        let n = norm3(cross3(sub3(b, a), sub3(c, a)));
+        let base = self.pos.len() as u32;
+        let (u0, v0, u1, v1) = q.uv_rect();
+        self.pos.extend_from_slice(&[a, b, c, d]);
+        self.norm.extend_from_slice(&[n, n, n, n]);
+        self.uv.extend_from_slice(&[[u0, v0], [u1, v0], [u1, v1], [u0, v1]]);
+        self.idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
+    }
+
     fn push_quad(&mut self, a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], n: [f32; 3], q: MatQuad) {
         let base = self.pos.len() as u32;
         let (u0, v0, u1, v1) = q.uv_rect();
@@ -59,603 +126,1547 @@ impl MeshBuilder {
         self.idx.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
     }
 
-    /// Axis-aligned box centered at `(cx, cy, cz)` with extents `(sx, sy, sz)`.
+    /// Beveled / sloped trapezoidal armor hull centered at `(cx, cy, cz)`.
+    /// `top_sx, top_sz` and `bot_sx, bot_sz` allow sleek sloped glacis, stealth facets,
+    /// and tapered armor plating instead of flat rectangular boxes.
+    #[allow(clippy::too_many_arguments)]
+    fn add_prism(
+        &mut self,
+        cx: f32,
+        y0: f32,
+        y1: f32,
+        cz: f32,
+        bot_sx: f32,
+        bot_sz: f32,
+        top_sx: f32,
+        top_sz: f32,
+        top_z_shift: f32,
+        q: MatQuad,
+    ) {
+        let (bx, bz) = (bot_sx * 0.5, bot_sz * 0.5);
+        let (tx, tz) = (top_sx * 0.5, top_sz * 0.5);
+        let b0 = [cx - bx, y0, cz + bz]; // front-left bottom
+        let b1 = [cx + bx, y0, cz + bz]; // front-right bottom
+        let b2 = [cx + bx, y0, cz - bz]; // back-right bottom
+        let b3 = [cx - bx, y0, cz - bz]; // back-left bottom
+        let tc = cz + top_z_shift;
+        let t0 = [cx - tx, y1, tc + tz]; // front-left top
+        let t1 = [cx + tx, y1, tc + tz]; // front-right top
+        let t2 = [cx + tx, y1, tc - tz]; // back-right top
+        let t3 = [cx - tx, y1, tc - tz]; // back-left top
+
+        self.push_quad_auto(b0, b1, t1, t0, q); // front (+Z)
+        self.push_quad_auto(b2, b3, t3, t2, q); // back (-Z)
+        self.push_quad_auto(b1, b2, t2, t1, q); // right (+X)
+        self.push_quad_auto(b3, b0, t0, t3, q); // left (-X)
+        self.push_quad_auto(t0, t1, t2, t3, q); // top (+Y)
+        self.push_quad_auto(b3, b2, b1, b0, q); // bottom (-Y)
+    }
+
+    /// Chamfered octagonal armor block (looks far sharper than a plain box).
+    fn add_chamfer_box(
+        &mut self,
+        cx: f32,
+        cy: f32,
+        cz: f32,
+        sx: f32,
+        sy: f32,
+        sz: f32,
+        bevel: f32,
+        q: MatQuad,
+    ) {
+        let b = bevel.min(sx * 0.28).min(sy * 0.28).min(sz * 0.28);
+        let y0 = cy - sy * 0.5;
+        let y1 = cy + sy * 0.5;
+        // Lower bevel
+        self.add_prism(cx, y0, y0 + b, cz, sx - 2.0 * b, sz - 2.0 * b, sx, sz, 0.0, q);
+        // Core body
+        self.add_prism(cx, y0 + b, y1 - b, cz, sx, sz, sx, sz, 0.0, q);
+        // Upper bevel
+        self.add_prism(cx, y1 - b, y1, cz, sx, sz, sx - 2.0 * b, sz - 2.0 * b, 0.0, q);
+    }
+
+    /// Plain box (used for fine mechanical struts, antennas, vents).
     fn add_box(&mut self, cx: f32, cy: f32, cz: f32, sx: f32, sy: f32, sz: f32, q: MatQuad) {
-        let (hx, hy, hz) = (sx * 0.5, sy * 0.5, sz * 0.5);
-        let (x0, x1) = (cx - hx, cx + hx);
-        let (y0, y1) = (cy - hy, cy + hy);
-        let (z0, z1) = (cz - hz, cz + hz);
-        // +Z front
-        self.push_quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0.0, 0.0, 1.0], q);
-        // -Z back
-        self.push_quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0.0, 0.0, -1.0], q);
-        // +X right
-        self.push_quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1.0, 0.0, 0.0], q);
-        // -X left
-        self.push_quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1.0, 0.0, 0.0], q);
-        // +Y top
-        self.push_quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0.0, 1.0, 0.0], q);
-        // -Y bottom
-        self.push_quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0.0, -1.0, 0.0], q);
+        self.add_prism(cx, cy - sy * 0.5, cy + sy * 0.5, cz, sx, sz, sx, sz, 0.0, q);
+    }
+
+    /// Angled tapered strut / leg segment between two 3D points `p0 -> p1` with rectangular/hex cross-section.
+    fn add_limb(&mut self, p0: [f32; 3], p1: [f32; 3], r0: f32, r1: f32, segs: usize, q: MatQuad) {
+        let dir = sub3(p1, p0);
+        let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
+        if len < 1e-4 {
+            return;
+        }
+        let fwd = [dir[0] / len, dir[1] / len, dir[2] / len];
+        let up_ref = if fwd[1].abs() > 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+        let right = norm3(cross3(fwd, up_ref));
+        let up = norm3(cross3(right, fwd));
+
+        let ring_pt = |c: [f32; 3], r: f32, a: f32| -> [f32; 3] {
+            let (s, co) = a.sin_cos();
+            [
+                c[0] + (right[0] * co + up[0] * s) * r,
+                c[1] + (right[1] * co + up[1] * s) * r,
+                c[2] + (right[2] * co + up[2] * s) * r,
+            ]
+        };
+
+        for i in 0..segs {
+            let a0 = (i as f32 / segs as f32) * TAU;
+            let a1 = ((i + 1) as f32 / segs as f32) * TAU;
+            let v00 = ring_pt(p0, r0, a0);
+            let v10 = ring_pt(p0, r0, a1);
+            let v11 = ring_pt(p1, r1, a1);
+            let v01 = ring_pt(p1, r1, a0);
+            self.push_quad_auto(v00, v10, v11, v01, q);
+            if r1 > 0.01 {
+                self.push_tri(p1, v01, v11, q);
+            }
+            if r0 > 0.01 {
+                self.push_tri(p0, v10, v00, q);
+            }
+        }
     }
 
     /// Vertical tapered frustum/cylinder from `y0` (radius `r0`) to `y1` (radius `r1`).
     fn add_frustum(&mut self, cx: f32, cz: f32, y0: f32, y1: f32, r0: f32, r1: f32, segs: usize, q: MatQuad) {
-        let (u0, v0, u1, v1) = q.uv_rect();
+        self.add_limb([cx, y0, cz], [cx, y1, cz], r0, r1, segs, q);
+    }
+
+    /// Horizontal barrel/fuselage tube along +Z from `z0` to `z1`.
+    fn add_barrel(&mut self, cx: f32, cy: f32, z0: f32, z1: f32, r0: f32, r1: f32, segs: usize, q: MatQuad) {
+        self.add_limb([cx, cy, z0], [cx, cy, z1], r0, r1, segs, q);
+    }
+
+    /// Smooth faceted dome / canopy / cupola centered at `(cx, cy, cz)`.
+    fn add_dome(&mut self, cx: f32, cy: f32, cz: f32, rx: f32, ry: f32, rz: f32, segs: usize, rings: usize, q: MatQuad) {
+        for r in 0..rings {
+            let t0 = (r as f32 / rings as f32) * (PI * 0.5);
+            let t1 = ((r + 1) as f32 / rings as f32) * (PI * 0.5);
+            let (s0, c0) = t0.sin_cos();
+            let (s1, c1) = t1.sin_cos();
+            for i in 0..segs {
+                let a0 = (i as f32 / segs as f32) * TAU;
+                let a1 = ((i + 1) as f32 / segs as f32) * TAU;
+                let p00 = [cx + a0.cos() * c0 * rx, cy + s0 * ry, cz + a0.sin() * c0 * rz];
+                let p10 = [cx + a1.cos() * c0 * rx, cy + s0 * ry, cz + a1.sin() * c0 * rz];
+                let p11 = [cx + a1.cos() * c1 * rx, cy + s1 * ry, cz + a1.sin() * c1 * rz];
+                let p01 = [cx + a0.cos() * c1 * rx, cy + s1 * ry, cz + a0.sin() * c1 * rz];
+                if r + 1 == rings {
+                    self.push_tri(p00, p10, [cx, cy + ry, cz], q);
+                } else {
+                    self.push_quad_auto(p00, p10, p11, p01, q);
+                }
+            }
+        }
+    }
+
+    /// Full smooth ellipsoid / reactor orb / teardrop nosecone.
+    fn add_sphere(&mut self, cx: f32, cy: f32, cz: f32, rx: f32, ry: f32, rz: f32, segs: usize, rings: usize, q: MatQuad) {
+        self.add_dome(cx, cy, cz, rx, ry, rz, segs, rings, q);
+        // Bottom hemisphere
+        for r in 0..rings {
+            let t0 = -(r as f32 / rings as f32) * (PI * 0.5);
+            let t1 = -((r + 1) as f32 / rings as f32) * (PI * 0.5);
+            let (s0, c0) = t0.sin_cos();
+            let (s1, c1) = t1.sin_cos();
+            for i in 0..segs {
+                let a0 = (i as f32 / segs as f32) * TAU;
+                let a1 = ((i + 1) as f32 / segs as f32) * TAU;
+                let p00 = [cx + a0.cos() * c0 * rx, cy + s0 * ry, cz + a0.sin() * c0 * rz];
+                let p10 = [cx + a1.cos() * c0 * rx, cy + s0 * ry, cz + a1.sin() * c0 * rz];
+                let p11 = [cx + a1.cos() * c1 * rx, cy + s1 * ry, cz + a1.sin() * c1 * rz];
+                let p01 = [cx + a0.cos() * c1 * rx, cy + s1 * ry, cz + a0.sin() * c1 * rz];
+                if r + 1 == rings {
+                    self.push_tri(p10, p00, [cx, cy - ry, cz], q);
+                } else {
+                    self.push_quad_auto(p10, p00, p01, p11, q);
+                }
+            }
+        }
+    }
+
+    /// Hollow 3D octagonal / circular ring (for reactors, portals, orbital rings, hover skirts).
+    fn add_ring(&mut self, cx: f32, cy: f32, cz: f32, r_out: f32, r_in: f32, h: f32, segs: usize, q: MatQuad) {
+        let (y0, y1) = (cy - h * 0.5, cy + h * 0.5);
         for i in 0..segs {
-            let a0 = (i as f32 / segs as f32) * std::f32::consts::TAU;
-            let a1 = ((i + 1) as f32 / segs as f32) * std::f32::consts::TAU;
+            let a0 = (i as f32 / segs as f32) * TAU;
+            let a1 = ((i + 1) as f32 / segs as f32) * TAU;
             let (s0, c0) = a0.sin_cos();
             let (s1, c1) = a1.sin_cos();
-            let p00 = [cx + c0 * r0, y0, cz + s0 * r0];
-            let p10 = [cx + c1 * r0, y0, cz + s1 * r0];
-            let p11 = [cx + c1 * r1, y1, cz + s1 * r1];
-            let p01 = [cx + c0 * r1, y1, cz + s0 * r1];
-            let am = 0.5 * (a0 + a1);
-            let dy = (y1 - y0).max(0.01);
-            let dr = r0 - r1;
-            let len = (dy * dy + dr * dr).sqrt();
-            let ny = dr / len;
-            let nr = dy / len;
-            let n = [am.cos() * nr, ny, am.sin() * nr];
-            self.push_quad(p00, p10, p11, p01, n, q);
+            let o00 = [cx + c0 * r_out, y0, cz + s0 * r_out];
+            let o10 = [cx + c1 * r_out, y0, cz + s1 * r_out];
+            let o11 = [cx + c1 * r_out, y1, cz + s1 * r_out];
+            let o01 = [cx + c0 * r_out, y1, cz + s0 * r_out];
+            let i00 = [cx + c0 * r_in, y0, cz + s0 * r_in];
+            let i10 = [cx + c1 * r_in, y0, cz + s1 * r_in];
+            let i11 = [cx + c1 * r_in, y1, cz + s1 * r_in];
+            let i01 = [cx + c0 * r_in, y1, cz + s0 * r_in];
+            self.push_quad_auto(o00, o10, o11, o01, q); // outer wall
+            self.push_quad_auto(i10, i00, i01, i11, q); // inner wall
+            self.push_quad_auto(i01, o01, o11, i11, q); // top
+            self.push_quad_auto(o00, i00, i10, o10, q); // bottom
+        }
+    }
 
-            // Top cap
-            if r1 > 0.01 {
-                let base = self.pos.len() as u32;
-                let um = 0.5 * (u0 + u1);
-                let vm = 0.5 * (v0 + v1);
-                self.pos.extend_from_slice(&[[cx, y1, cz], p01, p11]);
-                self.norm.extend_from_slice(&[[0.0, 1.0, 0.0]; 3]);
-                self.uv.extend_from_slice(&[[um, vm], [u0, v0], [u1, v0]]);
-                self.idx.extend_from_slice(&[base, base + 1, base + 2]);
-            }
-            // Bottom cap
-            if r0 > 0.01 {
-                let base = self.pos.len() as u32;
-                let um = 0.5 * (u0 + u1);
-                let vm = 0.5 * (v0 + v1);
-                self.pos.extend_from_slice(&[[cx, y0, cz], p10, p00]);
-                self.norm.extend_from_slice(&[[0.0, -1.0, 0.0]; 3]);
-                self.uv.extend_from_slice(&[[um, vm], [u1, v0], [u0, v0]]);
-                self.idx.extend_from_slice(&[base, base + 1, base + 2]);
+    /// Swept tapered 3D aircraft wing (paired left + right automatically if `mirror` is true).
+    #[allow(clippy::too_many_arguments)]
+    fn add_swept_wing(
+        &mut self,
+        root_x: f32,
+        root_y: f32,
+        root_z: f32,
+        span: f32,
+        root_chord: f32,
+        tip_chord: f32,
+        sweep_z: f32,
+        dihedral_y: f32,
+        thick: f32,
+        q: MatQuad,
+    ) {
+        for side in [-1.0f32, 1.0f32] {
+            let rx = side * root_x;
+            let tx = side * (root_x + span);
+            let r_f = root_z + root_chord * 0.5;
+            let r_b = root_z - root_chord * 0.5;
+            let t_f = root_z + sweep_z + tip_chord * 0.5;
+            let t_b = root_z + sweep_z - tip_chord * 0.5;
+            let ty = root_y + dihedral_y;
+            let ht = thick * 0.5;
+            let tt = thick * 0.25;
+
+            let rft = [rx, root_y + ht, r_f];
+            let rbt = [rx, root_y + ht * 0.6, r_b];
+            let tft = [tx, ty + tt, t_f];
+            let tbt = [tx, ty + tt * 0.6, t_b];
+            let rfb = [rx, root_y - ht, r_f];
+            let rbb = [rx, root_y - ht * 0.6, r_b];
+            let tfb = [tx, ty - tt, t_f];
+            let tbb = [tx, ty - tt * 0.6, t_b];
+
+            if side > 0.0 {
+                self.push_quad_auto(rft, tft, tbt, rbt, q); // top
+                self.push_quad_auto(rbb, tbb, tfb, rfb, q); // bottom
+                self.push_quad_auto(rfb, tfb, tft, rft, q); // leading edge
+                self.push_quad_auto(rbt, tbt, tbb, rbb, q); // trailing edge
+                self.push_quad_auto(tfb, tbb, tbt, tft, q); // tip
+            } else {
+                self.push_quad_auto(rbt, tbt, tft, rft, q);
+                self.push_quad_auto(rfb, tfb, tbb, rbb, q);
+                self.push_quad_auto(rft, tft, tfb, rfb, q);
+                self.push_quad_auto(rbb, tbb, tbt, rbt, q);
+                self.push_quad_auto(tft, tbt, tbb, tfb, q);
             }
         }
     }
 
-    /// Horizontal barrel pointing along +Z from `z0` to `z1`.
-    fn add_barrel(&mut self, cx: f32, cy: f32, z0: f32, z1: f32, r: f32, q: MatQuad) {
-        self.add_box(cx, cy, 0.5 * (z0 + z1), r * 2.0, r * 2.0, (z1 - z0).abs(), q);
+    /// Curved parabolic radar dish facing +Z (tilted slightly upward), pivoted around `(0, 0, 0)`.
+    fn add_radar_dish(&mut self, r: f32, segs: usize) {
+        let depth = r * 0.34;
+        for i in 0..segs {
+            let a0 = (i as f32 / segs as f32) * TAU;
+            let a1 = ((i + 1) as f32 / segs as f32) * TAU;
+            let (s0, c0) = a0.sin_cos();
+            let (s1, c1) = a1.sin_cos();
+            let center = [0.0, 0.0, -depth * 0.25];
+            let mid0 = [c0 * r * 0.55, s0 * r * 0.55, depth * 0.25];
+            let mid1 = [c1 * r * 0.55, s1 * r * 0.55, depth * 0.25];
+            let rim0 = [c0 * r, s0 * r, depth];
+            let rim1 = [c1 * r, s1 * r, depth];
+            // Front reflective dish
+            self.push_tri(center, mid0, mid1, MatQuad::Primary);
+            self.push_quad_auto(mid0, rim0, rim1, mid1, MatQuad::Primary);
+            // Back armor shell
+            self.push_tri(center, mid1, mid0, MatQuad::Armor);
+            self.push_quad_auto(mid1, rim1, rim0, mid0, MatQuad::Armor);
+        }
+        // Central glowing emitter feed horn
+        self.add_barrel(0.0, 0.0, 0.0, depth * 1.65, r * 0.08, r * 0.05, 6, MatQuad::Armor);
+        self.add_sphere(0.0, 0.0, depth * 1.75, r * 0.14, r * 0.14, r * 0.14, 8, 3, MatQuad::Glow);
     }
 
-    fn to_glb(&self, base_color: [f32; 4], metallic: f32, roughness: f32) -> Vec<u8> {
-        let mut bin: Vec<u8> = Vec::new();
+    /// Armored tank tread pod with beveled ends & road wheel caps on side `sx`.
+    fn add_tread_pod(&mut self, sx: f32, y_bot: f32, w: f32, h: f32, len: f32) {
+        // Outer track block with sloped front/back treads
+        self.add_prism(sx, y_bot, y_bot + h, 0.0, w, len * 0.80, w * 0.96, len, 0.0, MatQuad::Armor);
+        // Side armor skirt
+        let skirt_x = sx + sx.signum() * (w * 0.42);
+        self.add_prism(skirt_x, y_bot + h * 0.35, y_bot + h * 1.02, 0.0, w * 0.28, len * 0.92, w * 0.20, len * 0.84, 0.0, MatQuad::Secondary);
+        // Glowing accent strip / drive hubs
+        for k in [-0.36f32, 0.0, 0.36] {
+            self.add_limb(
+                [sx - w * 0.54, y_bot + h * 0.42, k * len],
+                [sx + w * 0.54, y_bot + h * 0.42, k * len],
+                h * 0.32,
+                h * 0.32,
+                8,
+                MatQuad::Armor,
+            );
+        }
+    }
 
-        // 1. Positions
-        let pos_off = bin.len();
-        let mut min_p = [f32::INFINITY; 3];
-        let mut max_p = [f32::NEG_INFINITY; 3];
-        for p in &self.pos {
-            for k in 0..3 {
-                min_p[k] = min_p[k].min(p[k]);
-                max_p[k] = max_p[k].max(p[k]);
-                bin.extend_from_slice(&p[k].to_le_bytes());
+    /// Tapered naval warship hull with V-prow bow, flared deck, and armored stern.
+    fn add_warship_hull(&mut self, half_w: f32, y0: f32, y1: f32, len: f32, q_hull: MatQuad, q_deck: MatQuad) {
+        let z_bow = len * 0.56;
+        let z_mid_f = len * 0.22;
+        let z_mid_b = -len * 0.30;
+        let z_stern = -len * 0.48;
+        let hw_bot = half_w * 0.72;
+        let hw_stern = half_w * 0.78;
+        // Bow wedge (V-prow)
+        let bow_b = [0.0, y0 + (y1 - y0) * 0.25, z_bow * 0.90];
+        let bow_t = [0.0, y1 * 1.06, z_bow];
+        let fl_b = [-hw_bot, y0, z_mid_f];
+        let fr_b = [hw_bot, y0, z_mid_f];
+        let fl_t = [-half_w, y1, z_mid_f];
+        let fr_t = [half_w, y1, z_mid_f];
+        let bl_b = [-hw_bot * 0.9, y0, z_mid_b];
+        let br_b = [hw_bot * 0.9, y0, z_mid_b];
+        let bl_t = [-half_w * 0.95, y1, z_mid_b];
+        let br_t = [half_w * 0.95, y1, z_mid_b];
+        let sl_b = [-hw_stern * 0.75, y0 + 0.2, z_stern];
+        let sr_b = [hw_stern * 0.75, y0 + 0.2, z_stern];
+        let sl_t = [-hw_stern, y1 * 0.96, z_stern];
+        let sr_t = [hw_stern, y1 * 0.96, z_stern];
+
+        // Bow sides + foredeck
+        self.push_quad_auto(fl_b, bow_b, bow_t, fl_t, q_hull);
+        self.push_quad_auto(bow_b, fr_b, fr_t, bow_t, q_hull);
+        self.push_tri(fl_t, fr_t, bow_t, q_deck);
+        // Midship sides + main deck
+        self.push_quad_auto(bl_b, fl_b, fl_t, bl_t, q_hull);
+        self.push_quad_auto(fr_b, br_b, br_t, fr_t, q_hull);
+        self.push_quad_auto(bl_t, br_t, fr_t, fl_t, q_deck);
+        // Stern sides + stern deck + transom
+        self.push_quad_auto(sl_b, bl_b, bl_t, sl_t, q_hull);
+        self.push_quad_auto(br_b, sr_b, sr_t, br_t, q_hull);
+        self.push_quad_auto(sl_t, sr_t, br_t, bl_t, q_deck);
+        self.push_quad_auto(sr_b, sl_b, sl_t, sr_t, q_hull);
+    }
+}
+
+struct PartNode {
+    name: String,
+    parent: Option<usize>,
+    translation: [f32; 3],
+    mesh: MeshBuilder,
+}
+
+struct SceneBuilder {
+    nodes: Vec<PartNode>,
+}
+
+impl SceneBuilder {
+    fn new() -> Self {
+        Self { nodes: Vec::new() }
+    }
+
+    fn add_node(&mut self, name: &str, parent: Option<usize>, translation: [f32; 3], mesh: MeshBuilder) -> usize {
+        let idx = self.nodes.len();
+        self.nodes.push(PartNode {
+            name: name.to_string(),
+            parent,
+            translation,
+            mesh,
+        });
+        idx
+    }
+
+    /// Pack all articulated nodes into a valid binary glTF 2.0 (`.glb`) referencing `diffuse_png`.
+    fn write_glb(&self, path: &Path, diffuse_png: &str) -> Result<(), String> {
+        let mut bin = Vec::<u8>::new();
+        let mut buffer_views = Vec::<serde_json::Value>::new();
+        let mut accessors = Vec::<serde_json::Value>::new();
+        let mut meshes_json = Vec::<serde_json::Value>::new();
+        let mut nodes_json = Vec::<serde_json::Value>::new();
+
+        // Build children lists for each node
+        let mut children_map: Vec<Vec<usize>> = vec![Vec::new(); self.nodes.len()];
+        let mut root_children = Vec::<usize>::new();
+        for (i, n) in self.nodes.iter().enumerate() {
+            if let Some(p) = n.parent {
+                children_map[p].push(i);
+            } else {
+                root_children.push(i);
             }
         }
-        let pos_len = bin.len() - pos_off;
 
-        // 2. Normals
-        let norm_off = bin.len();
-        for n in &self.norm {
-            for k in 0..3 {
-                bin.extend_from_slice(&n[k].to_le_bytes());
+        let push_bytes = |bin: &mut Vec<u8>, bvs: &mut Vec<serde_json::Value>, data: &[u8], target: u32| -> usize {
+            while bin.len() % 4 != 0 {
+                bin.push(0);
             }
-        }
-        let norm_len = bin.len() - norm_off;
+            let offset = bin.len();
+            bin.extend_from_slice(data);
+            let idx = bvs.len();
+            bvs.push(json!({
+                "buffer": 0,
+                "byteOffset": offset,
+                "byteLength": data.len(),
+                "target": target
+            }));
+            idx
+        };
 
-        // 3. UVs
-        let uv_off = bin.len();
-        for t in &self.uv {
-            bin.extend_from_slice(&t[0].to_le_bytes());
-            bin.extend_from_slice(&t[1].to_le_bytes());
-        }
-        let uv_len = bin.len() - uv_off;
+        for (i, node) in self.nodes.iter().enumerate() {
+            let mesh_idx = if !node.mesh.is_empty() {
+                let m = &node.mesh;
+                let mut pos_bytes = Vec::with_capacity(m.pos.len() * 12);
+                let mut norm_bytes = Vec::with_capacity(m.norm.len() * 12);
+                let mut tan_bytes = Vec::with_capacity(m.norm.len() * 16);
+                let mut uv_bytes = Vec::with_capacity(m.uv.len() * 8);
+                let mut idx_bytes = Vec::with_capacity(m.idx.len() * 4);
+                let mut min_p = [f32::INFINITY; 3];
+                let mut max_p = [f32::NEG_INFINITY; 3];
+                for p in &m.pos {
+                    for k in 0..3 {
+                        min_p[k] = min_p[k].min(p[k]);
+                        max_p[k] = max_p[k].max(p[k]);
+                        pos_bytes.extend_from_slice(&p[k].to_le_bytes());
+                    }
+                }
+                for n in &m.norm {
+                    for k in 0..3 {
+                        norm_bytes.extend_from_slice(&n[k].to_le_bytes());
+                    }
+                    let up_ref = if n[1].abs() > 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+                    let t = norm3(cross3(up_ref, *n));
+                    tan_bytes.extend_from_slice(&t[0].to_le_bytes());
+                    tan_bytes.extend_from_slice(&t[1].to_le_bytes());
+                    tan_bytes.extend_from_slice(&t[2].to_le_bytes());
+                    tan_bytes.extend_from_slice(&1.0f32.to_le_bytes());
+                }
+                for t in &m.uv {
+                    uv_bytes.extend_from_slice(&t[0].to_le_bytes());
+                    uv_bytes.extend_from_slice(&t[1].to_le_bytes());
+                }
+                for &ix in &m.idx {
+                    idx_bytes.extend_from_slice(&ix.to_le_bytes());
+                }
 
-        // 4. Indices (u32)
-        let idx_off = bin.len();
-        for &ix in &self.idx {
-            bin.extend_from_slice(&ix.to_le_bytes());
+                let bv_pos = push_bytes(&mut bin, &mut buffer_views, &pos_bytes, 34962);
+                let bv_norm = push_bytes(&mut bin, &mut buffer_views, &norm_bytes, 34962);
+                let bv_tan = push_bytes(&mut bin, &mut buffer_views, &tan_bytes, 34962);
+                let bv_uv = push_bytes(&mut bin, &mut buffer_views, &uv_bytes, 34962);
+                let bv_idx = push_bytes(&mut bin, &mut buffer_views, &idx_bytes, 34963);
+
+                let acc_pos = accessors.len();
+                accessors.push(json!({
+                    "bufferView": bv_pos, "componentType": 5126, "count": m.pos.len(),
+                    "type": "VEC3", "min": min_p, "max": max_p
+                }));
+                let acc_norm = accessors.len();
+                accessors.push(json!({
+                    "bufferView": bv_norm, "componentType": 5126, "count": m.norm.len(),
+                    "type": "VEC3"
+                }));
+                let acc_tan = accessors.len();
+                accessors.push(json!({
+                    "bufferView": bv_tan, "componentType": 5126, "count": m.norm.len(),
+                    "type": "VEC4"
+                }));
+                let acc_uv = accessors.len();
+                accessors.push(json!({
+                    "bufferView": bv_uv, "componentType": 5126, "count": m.uv.len(),
+                    "type": "VEC2"
+                }));
+                let acc_idx = accessors.len();
+                accessors.push(json!({
+                    "bufferView": bv_idx, "componentType": 5125, "count": m.idx.len(),
+                    "type": "SCALAR"
+                }));
+
+                let mi = meshes_json.len();
+                meshes_json.push(json!({
+                    "name": node.name,
+                    "primitives": [{
+                        "attributes": { "POSITION": acc_pos, "NORMAL": acc_norm, "TANGENT": acc_tan, "TEXCOORD_0": acc_uv },
+                        "indices": acc_idx,
+                        "material": 0
+                    }]
+                }));
+                Some(mi)
+            } else {
+                None
+            };
+
+            let mut nj = json!({
+                "name": node.name,
+                "translation": node.translation,
+            });
+            if let Some(mi) = mesh_idx {
+                nj["mesh"] = json!(mi);
+            }
+            if !children_map[i].is_empty() {
+                nj["children"] = json!(children_map[i]);
+            }
+            nodes_json.push(nj);
         }
-        let idx_len = bin.len() - idx_off;
 
         while bin.len() % 4 != 0 {
             bin.push(0);
         }
 
         let gltf = json!({
-            "asset": { "version": "2.0", "generator": "vp-forge" },
+            "asset": { "version": "2.0", "generator": "vp-forge-articulated" },
             "scene": 0,
-            "scenes": [{ "nodes": [0] }],
-            "nodes": [{ "mesh": 0 }],
+            "scenes": [{ "nodes": root_children }],
+            "nodes": nodes_json,
+            "meshes": meshes_json,
             "materials": [{
+                "name": "vp_unit_mat",
                 "pbrMetallicRoughness": {
-                    "baseColorFactor": base_color,
-                    "metallicFactor": metallic,
-                    "roughnessFactor": roughness
-                },
-                "doubleSided": true
+                    "baseColorTexture": { "index": 0 },
+                    "metallicFactor": 0.42,
+                    "roughnessFactor": 0.48
+                }
             }],
-            "meshes": [{
-                "primitives": [{
-                    "attributes": {
-                        "POSITION": 0,
-                        "NORMAL": 1,
-                        "TEXCOORD_0": 2
-                    },
-                    "indices": 3,
-                    "material": 0
-                }]
-            }],
+            "textures": [{ "source": 0 }],
+            "images": [{ "uri": diffuse_png }],
             "buffers": [{ "byteLength": bin.len() }],
-            "bufferViews": [
-                { "buffer": 0, "byteOffset": pos_off, "byteLength": pos_len, "target": 34962 },
-                { "buffer": 0, "byteOffset": norm_off, "byteLength": norm_len, "target": 34962 },
-                { "buffer": 0, "byteOffset": uv_off, "byteLength": uv_len, "target": 34962 },
-                { "buffer": 0, "byteOffset": idx_off, "byteLength": idx_len, "target": 34963 }
-            ],
-            "accessors": [
-                { "bufferView": 0, "componentType": 5126, "count": self.pos.len(), "type": "VEC3", "min": min_p, "max": max_p },
-                { "bufferView": 1, "componentType": 5126, "count": self.norm.len(), "type": "VEC3" },
-                { "bufferView": 2, "componentType": 5126, "count": self.uv.len(), "type": "VEC2" },
-                { "bufferView": 3, "componentType": 5125, "count": self.idx.len(), "type": "SCALAR" }
-            ]
+            "bufferViews": buffer_views,
+            "accessors": accessors
         });
 
-        let mut json_bytes = serde_json::to_vec(&gltf).unwrap();
+        let mut json_bytes = serde_json::to_vec(&gltf).map_err(|e| e.to_string())?;
         while json_bytes.len() % 4 != 0 {
             json_bytes.push(b' ');
         }
 
         let total_len = 12 + 8 + json_bytes.len() + 8 + bin.len();
-        let mut out = Vec::with_capacity(total_len);
-        out.extend_from_slice(b"glTF");
-        out.extend_from_slice(&2u32.to_le_bytes());
-        out.extend_from_slice(&(total_len as u32).to_le_bytes());
-        // JSON chunk
-        out.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
-        out.extend_from_slice(&0x4E4F534Au32.to_le_bytes());
-        out.extend_from_slice(&json_bytes);
-        // BIN chunk
-        out.extend_from_slice(&(bin.len() as u32).to_le_bytes());
-        out.extend_from_slice(&0x004E4942u32.to_le_bytes());
-        out.extend_from_slice(&bin);
-        out
+        let mut glb = Vec::with_capacity(total_len);
+        glb.extend_from_slice(&0x46546C67u32.to_le_bytes()); // "glTF"
+        glb.extend_from_slice(&2u32.to_le_bytes());
+        glb.extend_from_slice(&(total_len as u32).to_le_bytes());
+        glb.extend_from_slice(&(json_bytes.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x4E4F534Au32.to_le_bytes()); // "JSON"
+        glb.extend_from_slice(&json_bytes);
+        glb.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        glb.extend_from_slice(&0x004E4942u32.to_le_bytes()); // "BIN\0"
+        glb.extend_from_slice(&bin);
+
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(path, &glb).map_err(|e| format!("write {}: {e}", path.display()))
     }
 }
 
-fn build_unit_mesh(u: &UnitSpec) -> MeshBuilder {
+/// Helper: builds an articulated bipedal mech leg pivoted at hip `(0, 0, 0)`.
+fn build_mech_leg(hip_y: f32, thick: f32, heavy: bool, style: u64) -> MeshBuilder {
     let mut m = MeshBuilder::new();
-    let r = u.radius as f32;
-    let bx = u.mesh_bounds[0] as f32;
-    let by = u.mesh_bounds[1] as f32;
-    let bz = u.mesh_bounds[2] as f32;
-    let s = r.max(2.0);
+    let knee_y = -hip_y * 0.48;
+    let knee_z = if style % 2 == 0 { hip_y * 0.16 } else { -hip_y * 0.12 };
+    let foot_y = -hip_y;
+    let foot_z = hip_y * 0.06;
 
-    match u.shape_kind {
-        "commander_biped" | "commander_heavy" | "commander_strider" => {
-            let wide = if u.shape_kind == "commander_heavy" { 1.25 } else { 1.0 };
-            let tall = if u.shape_kind == "commander_strider" { 1.2 } else { 1.0 };
-            // Dual armored legs & feet
-            for side in [-1.0f32, 1.0] {
-                m.add_box(side * 2.4 * wide, 0.9, 0.4, 2.2, 1.8, 3.8, MatQuad::Armor);
-                m.add_box(side * 2.4 * wide, 4.0 * tall, 0.0, 1.8, 5.2 * tall, 2.2, MatQuad::Secondary);
-                m.add_box(side * 2.4 * wide, 4.2 * tall, 1.1, 1.4, 2.0, 0.8, MatQuad::Primary);
-            }
-            // Pelvis + Torso + Chest core
-            m.add_box(0.0, 6.8 * tall, 0.0, 6.2 * wide, 2.0, 3.6, MatQuad::Armor);
-            m.add_box(0.0, 10.2 * tall, 0.2, 7.6 * wide, 5.2, 5.0, MatQuad::Primary);
-            m.add_box(0.0, 10.4 * tall, 2.8, 2.6, 2.6, 0.8, MatQuad::Glow);
-            // Pauldrons + twin arm cannons
-            for side in [-1.0f32, 1.0] {
-                m.add_box(side * 5.0 * wide, 11.8 * tall, 0.0, 2.6, 3.0, 4.2, MatQuad::Secondary);
-                m.add_box(side * 5.2 * wide, 9.0 * tall, 1.2, 1.6, 2.0, 3.8, MatQuad::Armor);
-                m.add_barrel(side * 5.2 * wide, 9.0 * tall, 2.5, 6.4, 0.48, MatQuad::Armor);
-                m.add_barrel(side * 5.2 * wide, 9.0 * tall, 6.0, 6.8, 0.56, MatQuad::Glow);
-            }
-            // Head + glowing visor + dorsal crest
-            m.add_box(0.0, 14.0 * tall, 0.4, 3.2, 2.4, 3.2, MatQuad::Armor);
-            m.add_box(0.0, 14.1 * tall, 2.05, 2.4, 0.85, 0.4, MatQuad::Glow);
-            m.add_box(0.0, 15.6 * tall, -0.4, 0.7, 2.2, 2.6, MatQuad::Primary);
-        }
-
-        // ---- Factories ----
-        "factory_bot" | "factory_bot_adv" | "factory_veh" | "factory_veh_adv"
-        | "factory_air" | "factory_air_adv" | "factory_sea" | "factory_sea_adv"
-        | "factory_orb" => {
-            let adv = u.tier >= 2;
-            let w = bx * 0.92;
-            let d = by * 0.92;
-            let h = bz * 0.82;
-            // Base foundation pad + glowing central build pad
-            m.add_box(0.0, 1.1, 0.0, w, 2.2, d, MatQuad::Armor);
-            m.add_box(0.0, 2.3, 1.0, w * 0.56, 0.4, d * 0.56, MatQuad::Glow);
-            // Side bays / walls leaving +Z exit open
-            for side in [-1.0f32, 1.0] {
-                m.add_box(side * w * 0.39, h * 0.46, -d * 0.06, w * 0.22, h * 0.85, d * 0.84, MatQuad::Primary);
-                m.add_box(side * w * 0.39, h * 0.88, -d * 0.06, w * 0.16, h * 0.18, d * 0.72, MatQuad::Secondary);
-            }
-            // Rear gantry bridge
-            m.add_box(0.0, h * 0.58, -d * 0.38, w * 0.96, h * 0.72, d * 0.22, MatQuad::Secondary);
-            // Overhead gantry arch
-            m.add_box(0.0, h * 0.96, 0.0, w * 0.92, h * 0.18, d * 0.22, MatQuad::Armor);
-            m.add_box(0.0, h * 0.86, 0.0, w * 0.44, h * 0.12, d * 0.14, MatQuad::Glow);
-            if adv {
-                // Tier-2 twin upper spires / antennas
-                for side in [-1.0f32, 1.0] {
-                    m.add_frustum(side * w * 0.38, -d * 0.35, h * 0.9, h * 1.45, 1.6, 0.6, 6, MatQuad::Primary);
-                    m.add_frustum(side * w * 0.38, -d * 0.35, h * 1.45, h * 1.62, 0.7, 0.7, 6, MatQuad::Glow);
-                }
-            }
-            if u.shape_kind == "factory_orb" {
-                // Vertical launch ring
-                m.add_frustum(0.0, 0.0, 2.2, h * 1.3, w * 0.28, w * 0.20, 8, MatQuad::Secondary);
-                m.add_frustum(0.0, 0.0, h * 1.3, h * 1.45, w * 0.22, w * 0.22, 8, MatQuad::Glow);
-            }
-        }
-
-        // ---- Economy & Utility ----
-        "extractor" | "extractor_adv" => {
-            let adv = u.shape_kind == "extractor_adv";
-            let h = bz;
-            m.add_frustum(0.0, 0.0, 0.0, 1.8, bx * 0.48, bx * 0.42, 8, MatQuad::Armor);
-            m.add_frustum(0.0, 0.0, 1.8, h * 0.78, bx * 0.26, bx * 0.18, 8, MatQuad::Primary);
-            m.add_frustum(0.0, 0.0, h * 0.78, h, bx * 0.22, bx * 0.14, 8, MatQuad::Glow);
-            for k in 0..4 {
-                let ang = k as f32 * std::f32::consts::FRAC_PI_2;
-                let (sn, cs) = ang.sin_cos();
-                m.add_box(cs * bx * 0.34, h * 0.38, sn * bx * 0.34, 1.8, h * 0.65, 1.8, MatQuad::Secondary);
-            }
-            if adv {
-                m.add_box(0.0, h * 0.65, 0.0, bx * 0.78, 1.8, 2.2, MatQuad::Armor);
-                m.add_box(0.0, h * 0.65, 0.0, 2.2, 1.8, bx * 0.78, MatQuad::Armor);
-            }
-        }
-        "energy_plant" | "energy_plant_adv" => {
-            let adv = u.shape_kind == "energy_plant_adv";
-            let h = bz;
-            m.add_box(0.0, 1.0, 0.0, bx * 0.9, 2.0, by * 0.9, MatQuad::Armor);
-            if adv {
-                for sx in [-1.0f32, 1.0] {
-                    for sz in [-1.0f32, 1.0] {
-                        m.add_frustum(sx * bx * 0.22, sz * by * 0.22, 2.0, h * 0.85, 2.8, 2.4, 8, MatQuad::Primary);
-                        m.add_frustum(sx * bx * 0.22, sz * by * 0.22, h * 0.85, h * 1.05, 2.2, 1.2, 8, MatQuad::Glow);
-                    }
-                }
-            } else {
-                m.add_frustum(0.0, 0.0, 2.0, h * 0.72, bx * 0.32, bx * 0.28, 8, MatQuad::Primary);
-                m.add_frustum(0.0, 0.0, h * 0.72, h * 0.98, bx * 0.26, bx * 0.14, 8, MatQuad::Glow);
-            }
-        }
-        "storage_metal" | "storage_energy" => {
-            let glow_top = u.shape_kind == "storage_energy";
-            m.add_box(0.0, 0.9, 0.0, bx * 0.88, 1.8, by * 0.88, MatQuad::Armor);
-            m.add_frustum(0.0, 0.0, 1.8, bz * 0.82, bx * 0.36, bx * 0.36, 8, MatQuad::Secondary);
-            m.add_frustum(
-                0.0, 0.0, bz * 0.82, bz * 0.96, bx * 0.30, bx * 0.24, 8,
-                if glow_top { MatQuad::Glow } else { MatQuad::Primary },
-            );
-        }
-        "radar" | "radar_adv" => {
-            let h = bz;
-            m.add_frustum(0.0, 0.0, 0.0, 2.0, bx * 0.44, bx * 0.34, 8, MatQuad::Armor);
-            m.add_frustum(0.0, 0.0, 2.0, h * 0.78, 1.4, 1.0, 6, MatQuad::Secondary);
-            m.add_box(0.0, h * 0.86, 0.0, bx * 0.86, h * 0.24, 1.6, MatQuad::Primary);
-            m.add_box(0.0, h * 0.96, 0.9, bx * 0.42, 0.8, 0.8, MatQuad::Glow);
-        }
-        "teleporter" => {
-            let h = bz;
-            m.add_frustum(0.0, 0.0, 0.0, 2.0, bx * 0.5, bx * 0.46, 12, MatQuad::Armor);
-            for side in [-1.0f32, 1.0] {
-                m.add_box(side * bx * 0.38, h * 0.52, 0.0, 3.0, h * 0.92, 3.4, MatQuad::Primary);
-            }
-            m.add_box(0.0, h * 0.96, 0.0, bx * 0.88, 2.6, 3.4, MatQuad::Secondary);
-            m.add_box(0.0, h * 0.52, 0.0, bx * 0.58, h * 0.72, 0.8, MatQuad::Glow);
-        }
-        "unit_cannon" | "nuke_silo" | "anti_nuke" | "catalyst" | "planet_engine" => {
-            let h = bz;
-            m.add_frustum(0.0, 0.0, 0.0, 3.0, bx * 0.48, bx * 0.44, 10, MatQuad::Armor);
-            m.add_frustum(0.0, 0.0, 3.0, h * 0.78, bx * 0.36, bx * 0.28, 10, MatQuad::Primary);
-            m.add_frustum(0.0, 0.0, h * 0.78, h * 1.08, bx * 0.22, bx * 0.10, 10, MatQuad::Glow);
-            for k in 0..4 {
-                let ang = k as f32 * std::f32::consts::FRAC_PI_2 + 0.785;
-                let (sn, cs) = ang.sin_cos();
-                m.add_box(cs * bx * 0.34, h * 0.42, sn * bx * 0.34, 3.2, h * 0.7, 3.2, MatQuad::Secondary);
-            }
-        }
-
-        // ---- Defenses & Turrets ----
-        "turret_light" | "turret_med" | "turret_heavy" | "turret_aa" | "turret_flak"
-        | "artillery_short" | "artillery_long" | "missile_turret" | "turret_torp" | "turret_orb" => {
-            let h = bz;
-            m.add_frustum(0.0, 0.0, 0.0, h * 0.32, bx * 0.46, bx * 0.36, 8, MatQuad::Armor);
-            m.add_frustum(0.0, 0.0, h * 0.32, h * 0.62, bx * 0.30, bx * 0.26, 8, MatQuad::Secondary);
-            m.add_box(0.0, h * 0.74, 0.0, bx * 0.54, h * 0.28, by * 0.54, MatQuad::Primary);
-            let barrel_len = if u.shape_kind.contains("artillery") || u.shape_kind == "turret_heavy" {
-                bx * 0.85
-            } else {
-                bx * 0.58
-            };
-            m.add_barrel(-bx * 0.12, h * 0.76, 0.0, barrel_len, bx * 0.07, MatQuad::Armor);
-            m.add_barrel(bx * 0.12, h * 0.76, 0.0, barrel_len, bx * 0.07, MatQuad::Armor);
-            m.add_box(0.0, h * 0.90, 0.0, bx * 0.24, 0.9, by * 0.24, MatQuad::Glow);
-        }
-        "wall" => {
-            m.add_box(0.0, bz * 0.5, 0.0, bx * 0.95, bz, by * 0.95, MatQuad::Armor);
-            m.add_box(0.0, bz * 0.88, 0.0, bx * 0.76, bz * 0.22, by * 0.76, MatQuad::Primary);
-        }
-        "mine" => {
-            m.add_frustum(0.0, 0.0, 0.0, bz, bx * 0.45, bx * 0.25, 8, MatQuad::Armor);
-            m.add_frustum(0.0, 0.0, bz, bz * 1.4, bx * 0.18, bx * 0.10, 6, MatQuad::Glow);
-        }
-
-        // ---- Mobile Bots ----
-        "fabber_bot" | "fabber_bot_adv" | "combat_fabber" | "combat_fabber_adv"
-        | "bot_assault" | "bot_grenadier" | "bot_aa" | "bot_bomb" | "bot_scout"
-        | "bot_heavy" | "bot_sniper" | "bot_missile" | "bot_spider" => {
-            let h = (s * 2.1).max(4.5);
-            if u.shape_kind == "bot_spider" {
-                m.add_frustum(0.0, 0.0, h * 0.3, h * 0.72, s * 0.75, s * 0.62, 6, MatQuad::Primary);
-                for k in 0..6 {
-                    let ang = k as f32 * std::f32::consts::TAU / 6.0;
-                    let (sn, cs) = ang.sin_cos();
-                    m.add_box(cs * s * 0.88, h * 0.26, sn * s * 0.88, 0.9, h * 0.52, 0.9, MatQuad::Armor);
-                }
-                m.add_barrel(0.0, h * 0.65, 0.0, s * 1.4, 0.5, MatQuad::Armor);
-                m.add_box(0.0, h * 0.82, 0.4, s * 0.5, 0.9, s * 0.5, MatQuad::Glow);
-            } else if u.shape_kind == "bot_bomb" {
-                m.add_frustum(0.0, 0.0, 0.4, h * 0.75, s * 0.72, s * 0.55, 8, MatQuad::Primary);
-                m.add_frustum(0.0, 0.0, h * 0.75, h, s * 0.45, s * 0.20, 8, MatQuad::Glow);
-            } else {
-                // Bipedal mech frame
-                for side in [-1.0f32, 1.0] {
-                    m.add_box(side * s * 0.34, h * 0.25, 0.0, s * 0.28, h * 0.50, s * 0.38, MatQuad::Armor);
-                }
-                m.add_box(0.0, h * 0.66, 0.0, s * 1.05, h * 0.40, s * 0.82, MatQuad::Primary);
-                m.add_box(0.0, h * 0.92, 0.15, s * 0.55, h * 0.20, s * 0.55, MatQuad::Secondary);
-                m.add_box(0.0, h * 0.92, s * 0.44, s * 0.42, h * 0.10, 0.2, MatQuad::Glow);
-                let gun_len = if u.shape_kind == "bot_sniper" { s * 1.8 } else { s * 1.1 };
-                m.add_barrel(s * 0.62, h * 0.66, 0.0, gun_len, s * 0.12, MatQuad::Armor);
-                if u.is_fabber {
-                    m.add_barrel(-s * 0.62, h * 0.66, 0.0, s * 1.0, s * 0.14, MatQuad::Glow);
-                } else {
-                    m.add_barrel(-s * 0.62, h * 0.66, 0.0, gun_len * 0.85, s * 0.12, MatQuad::Armor);
-                }
-            }
-        }
-
-        // ---- Mobile Vehicles / Tanks ----
-        "fabber_veh" | "fabber_veh_adv" | "veh_scout" | "tank_light" | "tank_med"
-        | "veh_aa" | "tank_hover" | "tank_heavy" | "tank_laser" | "tank_artillery"
-        | "tank_colossus" => {
-            let hover = u.shape_kind == "tank_hover";
-            let y_base = if hover { 0.8 } else { 0.0 };
-            let hull_h = s * 0.58;
-            // Tracks / hover skirt
-            if hover {
-                m.add_frustum(0.0, 0.0, 0.3, y_base + hull_h * 0.5, s * 1.05, s * 0.88, 8, MatQuad::Armor);
-                m.add_frustum(0.0, 0.0, 0.1, 0.35, s * 0.92, s * 0.92, 8, MatQuad::Glow);
-            } else {
-                for side in [-1.0f32, 1.0] {
-                    m.add_box(side * s * 0.66, y_base + hull_h * 0.42, 0.0, s * 0.42, hull_h * 0.84, s * 1.85, MatQuad::Armor);
-                }
-            }
-            // Main armored hull
-            m.add_box(0.0, y_base + hull_h * 0.68, 0.0, s * 1.25, hull_h * 0.85, s * 1.65, MatQuad::Primary);
-            // Turret + weapon
-            let tur_y = y_base + hull_h * 1.32;
-            m.add_box(0.0, tur_y, -s * 0.08, s * 0.85, hull_h * 0.68, s * 0.95, MatQuad::Secondary);
-            m.add_box(0.0, tur_y + hull_h * 0.38, -s * 0.12, s * 0.36, 0.35, s * 0.42, MatQuad::Glow);
-            if u.shape_kind == "tank_heavy" || u.shape_kind == "tank_laser" || u.shape_kind == "tank_colossus" {
-                m.add_barrel(-s * 0.22, tur_y, 0.0, s * 1.55, s * 0.13, MatQuad::Armor);
-                m.add_barrel(s * 0.22, tur_y, 0.0, s * 1.55, s * 0.13, MatQuad::Armor);
-            } else if u.is_fabber {
-                m.add_barrel(0.0, tur_y, 0.0, s * 1.25, s * 0.16, MatQuad::Glow);
-            } else {
-                m.add_barrel(0.0, tur_y, 0.0, s * 1.45, s * 0.14, MatQuad::Armor);
-            }
-        }
-
-        // ---- Aircraft ----
-        "air_fabber" | "air_fabber_adv" | "air_scout" | "air_fighter" | "air_bomber"
-        | "air_transport" | "air_gunship" | "air_fighter_adv" | "air_gunship_adv" | "air_bomber_adv" => {
-            let cy = 1.6;
-            // Fuselage
-            m.add_box(0.0, cy, 0.2, s * 0.68, s * 0.44, s * 2.1, MatQuad::Primary);
-            // Swept wings
-            m.add_box(0.0, cy - 0.1, -s * 0.15, s * 2.55, s * 0.16, s * 0.85, MatQuad::Secondary);
-            // Wingtip fins + glowing engine exhausts
-            for side in [-1.0f32, 1.0] {
-                m.add_box(side * s * 1.22, cy + 0.3, -s * 0.28, s * 0.14, s * 0.55, s * 0.62, MatQuad::Armor);
-                m.add_box(side * s * 0.32, cy, -s * 0.92, s * 0.26, s * 0.26, 0.4, MatQuad::Glow);
-            }
-            // Cockpit canopy
-            m.add_box(0.0, cy + s * 0.28, s * 0.45, s * 0.36, s * 0.22, s * 0.55, MatQuad::Glow);
-        }
-
-        // ---- Naval Ships & Subs ----
-        "sea_fabber" | "sea_fabber_adv" | "sea_scout" | "sea_frigate" | "sea_destroyer"
-        | "sea_sub" | "sea_cruiser" | "sea_battleship" | "sea_nuke_sub" => {
-            let is_sub = u.shape_kind.contains("sub");
-            m.add_box(0.0, 1.0, 0.0, s * 0.95, 1.8, s * 2.6, MatQuad::Armor);
-            m.add_box(0.0, 2.2, -s * 0.1, s * 0.72, 1.4, s * 2.0, MatQuad::Primary);
-            if is_sub {
-                // Conning tower + hydroplanes
-                m.add_box(0.0, 3.6, s * 0.2, s * 0.34, 1.8, s * 0.72, MatQuad::Secondary);
-                m.add_box(0.0, 3.8, s * 0.56, s * 0.24, 0.5, 0.25, MatQuad::Glow);
-            } else {
-                // Bridge + turrets
-                m.add_box(0.0, 3.8, -s * 0.35, s * 0.56, 2.2, s * 0.75, MatQuad::Secondary);
-                m.add_box(0.0, 4.9, -s * 0.25, s * 0.36, 0.5, s * 0.45, MatQuad::Glow);
-                m.add_barrel(0.0, 3.2, s * 0.3, s * 1.4, s * 0.12, MatQuad::Armor);
-            }
-        }
-
-        // ---- Orbital Spacecraft & Stations ----
-        _ => {
-            let cy = 2.5;
-            m.add_frustum(0.0, 0.0, cy - 1.4, cy + 1.4, s * 0.75, s * 0.55, 8, MatQuad::Primary);
-            m.add_box(0.0, cy, 0.0, s * 2.4, 0.55, s * 0.75, MatQuad::Secondary);
-            m.add_box(0.0, cy, 0.0, s * 0.75, 0.55, s * 2.4, MatQuad::Armor);
-            m.add_frustum(0.0, 0.0, cy + 1.4, cy + 2.2, s * 0.35, s * 0.18, 8, MatQuad::Glow);
-        }
+    // Hip joint drum
+    m.add_sphere(0.0, 0.0, 0.0, thick * 0.65, thick * 0.65, thick * 0.65, 8, 3, MatQuad::Armor);
+    // Thigh armor
+    m.add_limb([0.0, 0.0, 0.0], [0.0, knee_y, knee_z], thick * 0.56, thick * 0.46, 6, MatQuad::Primary);
+    // Knee guard plate
+    m.add_chamfer_box(0.0, knee_y, knee_z + thick * 0.22, thick * 1.05, thick * 0.9, thick * 0.9, thick * 0.18, MatQuad::Secondary);
+    // Shin piston & armor greave
+    m.add_limb([0.0, knee_y, knee_z], [0.0, foot_y + thick * 0.45, foot_z], thick * 0.44, thick * 0.52, 6, MatQuad::Armor);
+    if heavy {
+        m.add_prism(0.0, foot_y + thick * 0.4, knee_y, foot_z + thick * 0.18, thick * 1.15, thick * 0.8, thick * 0.95, thick * 0.7, 0.0, MatQuad::Primary);
     }
-
+    // Mechanical splayed foot (front toe + rear heel)
+    m.add_prism(0.0, foot_y, foot_y + thick * 0.52, foot_z + thick * 0.36, thick * 1.35, thick * 1.55, thick * 0.95, thick * 1.1, -thick * 0.15, MatQuad::Armor);
+    m.add_prism(0.0, foot_y, foot_y + thick * 0.38, foot_z - thick * 0.52, thick * 0.95, thick * 0.75, thick * 0.75, thick * 0.55, 0.0, MatQuad::Secondary);
     m
 }
 
-fn write_png(path: &Path, w: u32, h: u32, rgba: &[u8]) -> Result<(), String> {
-    if let Some(p) = path.parent() {
-        std::fs::create_dir_all(p).map_err(|e| format!("mkdir {}: {e}", p.display()))?;
-    }
-    let f = std::fs::File::create(path).map_err(|e| format!("create {}: {e}", path.display()))?;
-    let mut enc = png::Encoder::new(f, w, h);
-    enc.set_color(png::ColorType::Rgba);
-    enc.set_depth(png::BitDepth::Eight);
-    let mut writer = enc.write_header().map_err(|e| format!("png header: {e}"))?;
-    writer.write_image_data(rgba).map_err(|e| format!("png data: {e}"))
+/// Helper: builds an articulated spider leg pivoted at hip `(0, 0, 0)`, reaching outward along `(dx, dz)`.
+fn build_spider_leg(dx: f32, dz: f32, reach: f32, hip_y: f32, thick: f32) -> MeshBuilder {
+    let mut m = MeshBuilder::new();
+    let len = (dx * dx + dz * dz).sqrt().max(1e-4);
+    let (ux, uz) = (dx / len, dz / len);
+    let knee = [ux * reach * 0.62, hip_y * 0.42, uz * reach * 0.62];
+    let tip = [ux * reach, -hip_y, uz * reach];
+    m.add_sphere(0.0, 0.0, 0.0, thick * 0.6, thick * 0.6, thick * 0.6, 6, 2, MatQuad::Armor);
+    m.add_limb([0.0, 0.0, 0.0], knee, thick * 0.52, thick * 0.42, 6, MatQuad::Primary);
+    m.add_sphere(knee[0], knee[1], knee[2], thick * 0.55, thick * 0.55, thick * 0.55, 6, 2, MatQuad::Secondary);
+    m.add_limb(knee, tip, thick * 0.40, thick * 0.20, 6, MatQuad::Armor);
+    m
 }
 
-/// Build the shared 128x128 4-quadrant procedural PBR maps for units.
-fn build_unit_maps() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
-    let (w, h) = (128u32, 128u32);
-    let n = (w * h * 4) as usize;
-    let (mut diff, mut mask, mut mat) = (vec![0u8; n], vec![0u8; n], vec![0u8; n]);
-    for y in 0..h {
-        for x in 0..w {
-            let i = ((y * w + x) * 4) as usize;
-            let right = x >= 64;
-            let bottom = y >= 64;
-            // Subtle hard-surface panel grid lines inside each quadrant
-            let lx = x % 64;
-            let ly = y % 64;
-            let seam = (lx % 16 == 0 || ly % 16 == 0) as i32;
-            let seam_darken = if seam != 0 { -22 } else { 0 };
-            let grain = (((x.wrapping_mul(37) ^ y.wrapping_mul(17)) & 7) as i32) - 3;
+/// Build an articulated multi-node hard-surface 3D scene for any of the 109 original units.
+fn build_unit_scene(u: &UnitSpec) -> SceneBuilder {
+    let mut sc = SceneBuilder::new();
+    let h = hash_str(&u.id);
+    let r = u.radius.max(2.2) as f32;
+    let bw = (u.mesh_bounds[0] as f32).max(r * 1.4);
+    let bl = (u.mesh_bounds[1] as f32).max(r * 1.4);
+    let bh = (u.mesh_bounds[2] as f32).max(r * 1.2);
+    let tier2 = u.tier >= 2;
+    let shape = u.shape_kind;
 
-            let clamp_u8 = |v: i32| v.clamp(0, 255) as u8;
-            match (right, bottom) {
-                (false, false) => {
-                    // Gunmetal armor
-                    let v = clamp_u8(92 + seam_darken + grain);
-                    diff[i..i + 4].copy_from_slice(&[v, clamp_u8(v as i32 + 4), clamp_u8(v as i32 + 10), 255]);
-                    mask[i..i + 4].copy_from_slice(&[20, 35, 0, 255]);
-                    mat[i..i + 4].copy_from_slice(&[210, 155, 220, 255]);
+    // =========================================================================
+    // 1. COMMANDERS (8 unique iconic bipedal war-mechs with articulated limbs!)
+    // =========================================================================
+    if shape.starts_with("commander") {
+        let variant = (h % 8) as usize;
+        let hip_y = bh * 0.44;
+        let leg_x = r * 0.44;
+        let heavy = shape == "commander_heavy" || variant % 3 == 1;
+        let strider = shape == "commander_strider" || variant % 3 == 2;
+
+        // Articulated pelvis/hips (`body`)
+        let mut body = MeshBuilder::new();
+        body.add_prism(0.0, hip_y - 0.9, hip_y + 1.0, 0.0, r * 0.95, r * 0.72, r * 0.75, r * 0.60, 0.0, MatQuad::Armor);
+        body.add_chamfer_box(0.0, hip_y + 0.1, r * 0.22, r * 0.42, 1.3, r * 0.42, 0.25, MatQuad::Secondary);
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        // Left & right hip-pivoted articulated legs
+        sc.add_node("leg_l", Some(body_idx), [-leg_x, hip_y, 0.0], build_mech_leg(hip_y, r * 0.28, heavy, h));
+        sc.add_node("leg_r", Some(body_idx), [leg_x, hip_y, 0.0], build_mech_leg(hip_y, r * 0.28, heavy, h));
+
+        // Upper torso + head + shoulder shields + twin thruster pack (`turret` rotates toward enemy!)
+        let torso_y = hip_y + 1.0;
+        let mut torso = MeshBuilder::new();
+        let chest_w = if heavy { r * 1.48 } else if strider { r * 1.18 } else { r * 1.32 };
+        let chest_h = bh * 0.34;
+        // Sculpted athletic V-tapered chest + dark armored collar
+        torso.add_prism(0.0, 0.0, chest_h, 0.0, chest_w * 0.62, r * 0.66, chest_w, r * 0.94, 0.25, MatQuad::Primary);
+        torso.add_prism(0.0, chest_h * 0.22, chest_h * 0.88, r * 0.38, chest_w * 0.48, r * 0.30, chest_w * 0.60, r * 0.20, 0.12, MatQuad::Secondary);
+        // Glowing central fusion core + collar conduit
+        torso.add_sphere(0.0, chest_h * 0.56, r * 0.48, r * 0.24, r * 0.24, r * 0.18, 10, 4, MatQuad::Glow);
+        // Twin angled aerospace shoulder shields + glow accents
+        for s in [-1.0f32, 1.0f32] {
+            let px = s * (chest_w * 0.66);
+            torso.add_prism(px, chest_h * 0.48, chest_h * 1.10, 0.0, r * 0.44, r * 0.76, r * 0.26, r * 0.52, -0.08, MatQuad::Primary);
+            torso.add_prism(px + s * 0.12, chest_h * 0.94, chest_h * 1.24, -0.1, r * 0.22, r * 0.48, r * 0.10, r * 0.28, -0.12, MatQuad::Secondary);
+            torso.add_box(px + s * 0.14, chest_h * 1.14, 0.05, 0.14, 0.16, r * 0.36, MatQuad::Glow);
+            if variant % 2 == 1 {
+                torso.add_prism(px + s * 0.18, chest_h * 1.18, chest_h * 1.65, -0.25, 0.14, 0.65, 0.06, 0.28, -0.22, MatQuad::Primary);
+            }
+        }
+        // Sculpted Commander helmet + glowing panoramic visor
+        let head_y = chest_h + 0.12;
+        torso.add_prism(0.0, head_y, head_y + 2.0, 0.14, r * 0.46, r * 0.54, r * 0.34, r * 0.42, 0.08, MatQuad::Armor);
+        torso.add_prism(0.0, head_y + 0.65, head_y + 1.38, r * 0.26, r * 0.40, r * 0.20, r * 0.36, r * 0.14, 0.05, MatQuad::Glow);
+        if variant == 0 || variant == 4 || variant == 7 {
+            torso.add_prism(0.0, head_y + 1.92, head_y + 3.1, -0.15, 0.22, 1.25, 0.08, 0.55, -0.24, MatQuad::Primary);
+        }
+        // Sleek twin angled turbine jump-thrusters on back (replaces blocky box!)
+        torso.add_prism(0.0, chest_h * 0.28, chest_h * 0.88, -r * 0.56, chest_w * 0.42, r * 0.36, chest_w * 0.32, r * 0.24, 0.06, MatQuad::Armor);
+        for s in [-1.0f32, 1.0f32] {
+            torso.add_limb([s * chest_w * 0.26, chest_h * 0.78, -r * 0.54], [s * chest_w * 0.36, chest_h * 0.18, -r * 0.76], 0.46, 0.34, 8, MatQuad::Secondary);
+            torso.add_sphere(s * chest_w * 0.36, chest_h * 0.14, -r * 0.78, 0.32, 0.28, 0.32, 8, 3, MatQuad::Glow);
+            torso.add_swept_wing(chest_w * 0.24, chest_h * 0.74, -r * 0.54, r * 0.46, 0.55, 0.22, -0.35, 0.55, 0.14, MatQuad::Primary);
+        }
+        let turret_idx = sc.add_node("turret", Some(body_idx), [0.0, torso_y, 0.0], torso);
+
+        // Articulated weapon arms (`arm_l` fabber/cannon arm, `arm_r` primary pulse cannon arm)
+        let sh_x = chest_w * 0.68;
+        let sh_y = chest_h * 0.66;
+        let mut arm_l = MeshBuilder::new();
+        arm_l.add_limb([0.0, 0.0, 0.0], [-0.25, -2.1, 0.6], 0.62, 0.50, 6, MatQuad::Armor);
+        arm_l.add_limb([-0.25, -2.1, 0.6], [-0.20, -2.2, 3.8], 0.58, 0.42, 8, MatQuad::Primary);
+        arm_l.add_barrel(-0.20, -2.2, 3.6, 5.1, 0.28, 0.20, 8, MatQuad::Glow);
+        sc.add_node("arm_l", Some(turret_idx), [-sh_x, sh_y, 0.0], arm_l);
+
+        let mut arm_r = MeshBuilder::new();
+        arm_r.add_limb([0.0, 0.0, 0.0], [0.25, -2.1, 0.6], 0.62, 0.50, 6, MatQuad::Armor);
+        arm_r.add_limb([0.25, -2.1, 0.6], [0.20, -2.2, 4.1], 0.62, 0.46, 8, MatQuad::Primary);
+        sc.add_node("arm_r", Some(turret_idx), [sh_x, sh_y, 0.0], arm_r);
+
+        // Recoiling heavy plasma barrel mounted on right arm
+        let mut barrel = MeshBuilder::new();
+        barrel.add_barrel(sh_x + 0.20, sh_y - 2.2, 3.8, 6.2, 0.36, 0.24, 10, MatQuad::Armor);
+        barrel.add_barrel(sh_x + 0.20, sh_y - 2.2, 5.8, 6.6, 0.42, 0.30, 8, MatQuad::Glow);
+        sc.add_node("barrel", Some(turret_idx), [0.0, 0.0, 0.0], barrel);
+
+        return sc;
+    }
+
+    // =========================================================================
+    // 2. SPIDER / QUAD WALKERS & COMBAT MEDICS & BOMB BOTS (4 articulated legs!)
+    // =========================================================================
+    if shape == "bot_spider" || shape == "combat_fabber" || shape == "combat_fabber_adv" || shape == "bot_bomb" {
+        let hip_y = if shape == "bot_bomb" { r * 0.55 } else { r * 0.78 };
+        let mut body = MeshBuilder::new();
+        if shape == "bot_bomb" {
+            // Glowing volatile plasma orb cradled in an angular dark exo-cage
+            body.add_sphere(0.0, hip_y + r * 0.35, 0.0, r * 0.68, r * 0.62, r * 0.68, 12, 5, MatQuad::Glow);
+            body.add_ring(0.0, hip_y + r * 0.35, 0.0, r * 0.78, r * 0.62, r * 0.26, 8, MatQuad::Armor);
+            body.add_prism(0.0, hip_y + r * 0.75, hip_y + r * 1.05, 0.0, r * 0.55, r * 0.55, r * 0.3, r * 0.3, 0.0, MatQuad::Primary);
+        } else {
+            // Hexagonal armored spider carapace
+            body.add_frustum(0.0, 0.0, hip_y - 0.3, hip_y + r * 0.55, r * 0.82, r * 0.64, 6, MatQuad::Primary);
+            body.add_dome(0.0, hip_y + r * 0.45, 0.0, r * 0.58, r * 0.36, r * 0.68, 8, 3, MatQuad::Secondary);
+            body.add_sphere(0.0, hip_y + r * 0.40, r * 0.56, r * 0.24, r * 0.16, r * 0.18, 8, 3, MatQuad::Glow);
+        }
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        let leg_reach = r * 0.95;
+        let leg_t = r * 0.20;
+        let off = r * 0.42;
+        sc.add_node("leg_fl", Some(body_idx), [-off, hip_y, off], build_spider_leg(-1.0, 0.85, leg_reach, hip_y, leg_t));
+        sc.add_node("leg_fr", Some(body_idx), [off, hip_y, off], build_spider_leg(1.0, 0.85, leg_reach, hip_y, leg_t));
+        sc.add_node("leg_bl", Some(body_idx), [-off, hip_y, -off], build_spider_leg(-1.0, -0.85, leg_reach, hip_y, leg_t));
+        sc.add_node("leg_br", Some(body_idx), [off, hip_y, -off], build_spider_leg(1.0, -0.85, leg_reach, hip_y, leg_t));
+
+        if shape != "bot_bomb" {
+            let mut tur = MeshBuilder::new();
+            tur.add_prism(0.0, 0.0, r * 0.42, 0.0, r * 0.56, r * 0.66, r * 0.42, r * 0.50, 0.0, MatQuad::Armor);
+            let t_idx = sc.add_node("turret", Some(body_idx), [0.0, hip_y + r * 0.65, 0.0], tur);
+            let mut bar = MeshBuilder::new();
+            if shape.starts_with("combat_fabber") {
+                // Dual glowing repair / reclaim pincer emitters
+                for s in [-1.0f32, 1.0f32] {
+                    bar.add_barrel(s * r * 0.24, r * 0.18, 0.0, r * 1.15, r * 0.10, r * 0.08, 6, MatQuad::Secondary);
+                    bar.add_sphere(s * r * 0.24, r * 0.18, r * 1.22, r * 0.14, r * 0.14, r * 0.14, 6, 2, MatQuad::Glow);
                 }
-                (true, false) => {
-                    // Primary team hull
-                    let v = clamp_u8(168 + seam_darken + grain);
-                    diff[i..i + 4].copy_from_slice(&[v, v, v, 255]);
-                    mask[i..i + 4].copy_from_slice(&[255, 0, 0, 255]);
-                    mat[i..i + 4].copy_from_slice(&[220, 175, 190, 255]);
-                }
-                (false, true) => {
-                    // Secondary team trim
-                    let v = clamp_u8(135 + seam_darken + grain);
-                    diff[i..i + 4].copy_from_slice(&[v, v, v, 255]);
-                    mask[i..i + 4].copy_from_slice(&[0, 255, 0, 255]);
-                    mat[i..i + 4].copy_from_slice(&[200, 145, 160, 255]);
-                }
-                (true, true) => {
-                    // Emissive core / visor / engine
-                    diff[i..i + 4].copy_from_slice(&[235, 240, 245, 255]);
-                    mask[i..i + 4].copy_from_slice(&[225, 0, 255, 255]);
-                    mat[i..i + 4].copy_from_slice(&[255, 230, 60, 255]);
+            } else {
+                bar.add_barrel(0.0, r * 0.22, 0.0, r * 1.65, r * 0.16, r * 0.11, 8, MatQuad::Armor);
+                bar.add_barrel(0.0, r * 0.22, r * 1.3, r * 1.75, r * 0.20, r * 0.15, 8, MatQuad::Glow);
+            }
+            sc.add_node("barrel", Some(t_idx), [0.0, 0.0, 0.0], bar);
+        }
+        return sc;
+    }
+
+    // =========================================================================
+    // 3. BIPEDAL BOTS & MECHS (assault, heavy, sniper, grenadier, AA, scout, fabbers)
+    // =========================================================================
+    if shape.starts_with("bot_") || shape.starts_with("fabber_bot") {
+        let heavy = shape == "bot_heavy" || tier2;
+        let sniper = shape == "bot_sniper";
+        let scout = shape == "bot_scout";
+        let fab = shape.starts_with("fabber_bot");
+        let missile = shape == "bot_missile" || shape == "bot_aa" || shape == "bot_grenadier";
+
+        let hip_y = if sniper { r * 1.35 } else if scout { r * 0.92 } else { r * 1.05 };
+        let leg_x = r * 0.42;
+
+        let mut body = MeshBuilder::new();
+        body.add_prism(0.0, hip_y - r * 0.18, hip_y + r * 0.24, 0.0, r * 0.72, r * 0.62, r * 0.60, r * 0.52, 0.0, MatQuad::Armor);
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        sc.add_node("leg_l", Some(body_idx), [-leg_x, hip_y, 0.0], build_mech_leg(hip_y, r * 0.24, heavy, h));
+        sc.add_node("leg_r", Some(body_idx), [leg_x, hip_y, 0.0], build_mech_leg(hip_y, r * 0.24, heavy, h));
+
+        let mut tur = MeshBuilder::new();
+        let torso_h = if heavy { r * 0.92 } else if sniper { r * 0.72 } else { r * 0.78 };
+        let torso_w = if heavy { r * 1.38 } else if scout { r * 0.85 } else { r * 1.05 };
+        tur.add_prism(0.0, 0.0, torso_h, 0.0, torso_w * 0.76, r * 0.72, torso_w, r * 0.92, r * 0.12, MatQuad::Primary);
+        // Visor / sensor head
+        if scout {
+            tur.add_dome(0.0, torso_h * 0.85, r * 0.15, r * 0.42, r * 0.36, r * 0.56, 8, 3, MatQuad::Glow);
+        } else {
+            tur.add_prism(0.0, torso_h, torso_h + r * 0.42, r * 0.08, r * 0.48, r * 0.52, r * 0.36, r * 0.40, 0.05, MatQuad::Armor);
+            tur.add_box(0.0, torso_h + r * 0.22, r * 0.32, r * 0.40, r * 0.14, r * 0.14, MatQuad::Glow);
+        }
+        // Shoulder pods for missile / AA / heavy / grenadier
+        if missile || heavy {
+            for s in [-1.0f32, 1.0f32] {
+                tur.add_chamfer_box(s * (torso_w * 0.62), torso_h * 0.82, -r * 0.05, r * 0.46, r * 0.52, r * 0.72, 0.14, MatQuad::Secondary);
+                if missile {
+                    tur.add_sphere(s * (torso_w * 0.62), torso_h * 0.82, r * 0.35, r * 0.16, r * 0.16, r * 0.12, 6, 2, MatQuad::Glow);
                 }
             }
         }
+        let t_idx = sc.add_node("turret", Some(body_idx), [0.0, hip_y + r * 0.22, 0.0], tur);
+
+        // Articulated arms & recoiling weapon barrel
+        let mut arm_l = MeshBuilder::new();
+        let mut arm_r = MeshBuilder::new();
+        let mut bar = MeshBuilder::new();
+        let ax = torso_w * 0.60;
+        let ay = torso_h * 0.56;
+        if fab {
+            arm_l.add_limb([0.0, 0.0, 0.0], [-0.1, -r * 0.25, r * 0.95], r * 0.16, r * 0.12, 6, MatQuad::Armor);
+            arm_r.add_limb([0.0, 0.0, 0.0], [0.1, -r * 0.25, r * 0.95], r * 0.16, r * 0.12, 6, MatQuad::Armor);
+            bar.add_sphere(-ax - 0.1, ay - r * 0.25, r * 1.05, r * 0.16, r * 0.16, r * 0.16, 6, 2, MatQuad::Glow);
+            bar.add_sphere(ax + 0.1, ay - r * 0.25, r * 1.05, r * 0.16, r * 0.16, r * 0.16, 6, 2, MatQuad::Glow);
+        } else if sniper {
+            arm_l.add_limb([0.0, 0.0, 0.0], [ax * 0.4, -r * 0.15, r * 0.75], r * 0.14, r * 0.12, 6, MatQuad::Armor);
+            arm_r.add_limb([0.0, 0.0, 0.0], [0.0, -r * 0.15, r * 0.85], r * 0.16, r * 0.14, 6, MatQuad::Secondary);
+            // Long sleek rail-lance with glowing accelerator rails
+            bar.add_barrel(ax * 0.5, ay - r * 0.12, -r * 0.3, r * 2.55, r * 0.12, r * 0.08, 8, MatQuad::Armor);
+            bar.add_barrel(ax * 0.5, ay - r * 0.02, r * 0.4, r * 2.45, r * 0.06, r * 0.05, 6, MatQuad::Glow);
+        } else if heavy {
+            arm_l.add_limb([0.0, 0.0, 0.0], [-0.15, -r * 0.2, r * 0.95], r * 0.24, r * 0.20, 6, MatQuad::Secondary);
+            arm_r.add_limb([0.0, 0.0, 0.0], [0.15, -r * 0.2, r * 0.95], r * 0.24, r * 0.20, 6, MatQuad::Secondary);
+            for s in [-1.0f32, 1.0f32] {
+                bar.add_barrel(s * (ax + 0.15), ay - r * 0.2, r * 0.85, r * 1.85, r * 0.15, r * 0.11, 8, MatQuad::Armor);
+                bar.add_barrel(s * (ax + 0.15), ay - r * 0.2, r * 1.65, r * 1.95, r * 0.17, r * 0.13, 8, MatQuad::Glow);
+            }
+        } else {
+            arm_l.add_limb([0.0, 0.0, 0.0], [0.0, -r * 0.25, r * 0.65], r * 0.16, r * 0.13, 6, MatQuad::Armor);
+            arm_r.add_limb([0.0, 0.0, 0.0], [0.0, -r * 0.20, r * 0.80], r * 0.17, r * 0.14, 6, MatQuad::Secondary);
+            bar.add_barrel(ax, ay - r * 0.20, r * 0.70, r * 1.65, r * 0.11, r * 0.08, 8, MatQuad::Armor);
+            bar.add_sphere(ax, ay - r * 0.20, r * 1.68, r * 0.10, r * 0.10, r * 0.12, 6, 2, MatQuad::Glow);
+        }
+        sc.add_node("arm_l", Some(t_idx), [-ax, ay, 0.0], arm_l);
+        sc.add_node("arm_r", Some(t_idx), [ax, ay, 0.0], arm_r);
+        sc.add_node("barrel", Some(t_idx), [0.0, 0.0, 0.0], bar);
+        if scout {
+            let mut dish = MeshBuilder::new();
+            dish.add_radar_dish(r * 0.36, 8);
+            sc.add_node("radar_dish", Some(t_idx), [0.0, torso_h + r * 0.45, -r * 0.2], dish);
+        }
+        return sc;
     }
-    (diff, mask, mat)
+
+    // =========================================================================
+    // 4. TANKS, HOVER TANKS, ARTILLERY, AA VEHICLES, SCOUT CARS, VEHICLE FABBERS
+    // =========================================================================
+    if shape.starts_with("tank_") || shape == "aa_veh" || shape == "veh_scout" || shape.starts_with("fabber_veh") {
+        let heavy = shape == "tank_heavy" || shape == "tank_laser_adv" || tier2;
+        let hover = shape == "tank_hover" || shape == "tank_laser_adv";
+        let arty = shape == "tank_mortar";
+        let flame = shape == "tank_flame";
+        let aa = shape == "aa_veh";
+        let scout = shape == "veh_scout";
+        let fab = shape.starts_with("fabber_veh");
+
+        let hull_w = if heavy { r * 1.72 } else if scout { r * 1.18 } else { r * 1.48 };
+        let hull_l = if heavy { r * 2.38 } else if scout { r * 1.92 } else { r * 2.15 };
+        let hull_h = if heavy { r * 0.72 } else { r * 0.58 };
+        let y_base = if hover { r * 0.26 } else { r * 0.18 };
+
+        let mut body = MeshBuilder::new();
+        if hover {
+            // Sleek beveled hover-skirt + glowing plasma hover thrusters
+            body.add_prism(0.0, y_base, y_base + hull_h * 0.55, 0.0, hull_w * 1.12, hull_l * 1.05, hull_w * 0.92, hull_l * 0.90, 0.0, MatQuad::Armor);
+            body.add_prism(0.0, y_base + hull_h * 0.55, y_base + hull_h * 1.12, 0.0, hull_w * 0.88, hull_l * 0.86, hull_w * 0.66, hull_l * 0.66, -r * 0.1, MatQuad::Primary);
+            for (gx, gz) in [(-hull_w * 0.34, hull_l * 0.26), (hull_w * 0.34, hull_l * 0.26), (-hull_w * 0.34, -hull_l * 0.26), (hull_w * 0.34, -hull_l * 0.26)] {
+                body.add_ring(gx, y_base * 0.7, gz, r * 0.28, r * 0.14, 0.16, 8, MatQuad::Glow);
+            }
+        } else if scout {
+            // 4-wheel fast recon buggy with sloped hood & roll-cage
+            body.add_prism(0.0, y_base + 0.25, y_base + hull_h * 1.05, 0.0, hull_w * 0.86, hull_l * 0.95, hull_w * 0.68, hull_l * 0.68, -r * 0.12, MatQuad::Primary);
+            body.add_dome(0.0, y_base + hull_h * 1.0, 0.0, hull_w * 0.32, hull_h * 0.45, hull_l * 0.28, 8, 3, MatQuad::Glow);
+            for sx in [-hull_w * 0.52, hull_w * 0.52] {
+                for sz in [-hull_l * 0.34, hull_l * 0.34] {
+                    body.add_limb([sx - 0.22, r * 0.34, sz], [sx + 0.22, r * 0.34, sz], r * 0.34, r * 0.34, 10, MatQuad::Armor);
+                }
+            }
+        } else {
+            // Sloped glacis main hull + twin armored tread pods
+            body.add_prism(0.0, y_base, y_base + hull_h, 0.0, hull_w * 0.78, hull_l * 0.96, hull_w * 0.66, hull_l * 0.72, -r * 0.14, MatQuad::Primary);
+            // Front sloped nose armor wedge
+            body.add_prism(0.0, y_base + hull_h * 0.12, y_base + hull_h * 0.92, hull_l * 0.36, hull_w * 0.72, hull_l * 0.30, hull_w * 0.60, hull_l * 0.10, -hull_l * 0.08, MatQuad::Secondary);
+            // Rear engine grille + glowing exhaust vents
+            body.add_chamfer_box(0.0, y_base + hull_h * 0.75, -hull_l * 0.34, hull_w * 0.58, hull_h * 0.52, hull_l * 0.26, 0.15, MatQuad::Armor);
+            body.add_box(0.0, y_base + hull_h * 0.62, -hull_l * 0.47, hull_w * 0.42, hull_h * 0.20, 0.14, MatQuad::Glow);
+            // Twin armored track sponsons
+            body.add_tread_pod(-hull_w * 0.48, 0.0, hull_w * 0.28, hull_h * 0.92, hull_l);
+            body.add_tread_pod(hull_w * 0.48, 0.0, hull_w * 0.28, hull_h * 0.92, hull_l);
+            if flame {
+                // Heavy angled dozer ram blade on front
+                body.add_prism(0.0, 0.08, y_base + hull_h * 0.95, hull_l * 0.55, hull_w * 1.15, 0.38, hull_w * 1.05, 0.22, -0.18, MatQuad::Secondary);
+            }
+        }
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        if scout {
+            let mut dish = MeshBuilder::new();
+            dish.add_radar_dish(r * 0.42, 8);
+            sc.add_node("radar_dish", Some(body_idx), [0.0, y_base + hull_h * 1.55, -r * 0.2], dish);
+            return sc;
+        }
+
+        // Independent yaw-tracking turret (`turret`)
+        let tur_y = y_base + hull_h * 0.96;
+        let tur_z = if arty { -hull_l * 0.12 } else { -hull_l * 0.02 };
+        let mut tur = MeshBuilder::new();
+        let tw = if heavy { hull_w * 0.64 } else { hull_w * 0.54 };
+        let tl = if heavy { hull_l * 0.56 } else { hull_l * 0.46 };
+        let th = if heavy { r * 0.56 } else { r * 0.44 };
+        tur.add_prism(0.0, 0.0, th, 0.0, tw, tl, tw * 0.74, tl * 0.74, -r * 0.08, MatQuad::Primary);
+        tur.add_prism(0.0, th * 0.15, th * 0.85, -tl * 0.40, tw * 0.82, tl * 0.26, tw * 0.72, tl * 0.22, 0.0, MatQuad::Secondary);
+        // Turret optics & glowing status strip
+        tur.add_dome(tw * 0.18, th, -tl * 0.06, tw * 0.18, th * 0.35, tw * 0.18, 8, 3, MatQuad::Armor);
+        tur.add_box(0.0, th * 0.68, tl * 0.42, tw * 0.36, th * 0.16, 0.16, MatQuad::Glow);
+        let t_idx = sc.add_node("turret", Some(body_idx), [0.0, tur_y, tur_z], tur);
+
+        // Recoiling gun barrel / missile pod / fabber arm (`barrel`)
+        let mut bar = MeshBuilder::new();
+        let by = th * 0.52;
+        if fab {
+            bar.add_limb([0.0, by, tl * 0.2], [0.0, by + r * 0.38, tl * 0.95], r * 0.14, r * 0.11, 6, MatQuad::Armor);
+            bar.add_sphere(0.0, by + r * 0.38, tl * 1.05, r * 0.20, r * 0.20, r * 0.20, 8, 3, MatQuad::Glow);
+        } else if aa {
+            // Angled quad missile pod box
+            bar.add_prism(0.0, by, by + r * 0.65, 0.0, tw * 0.92, tl * 0.88, tw * 0.88, tl * 0.80, -r * 0.2, MatQuad::Secondary);
+            for sx in [-tw * 0.25, tw * 0.25] {
+                bar.add_limb([sx, by + r * 0.18, 0.0], [sx, by + r * 0.68, r * 0.95], r * 0.14, r * 0.14, 6, MatQuad::Glow);
+            }
+        } else if arty {
+            // Elevated heavy siege howitzer
+            bar.add_limb([0.0, by, 0.0], [0.0, by + r * 0.95, r * 1.75], r * 0.24, r * 0.18, 10, MatQuad::Armor);
+            bar.add_limb([0.0, by + r * 0.82, r * 1.52], [0.0, by + r * 1.02, r * 1.88], r * 0.24, r * 0.22, 8, MatQuad::Glow);
+        } else if heavy {
+            // Twin heavy railgun / plasma cannon barrels with muzzle brakes
+            for s in [-tw * 0.20, tw * 0.20] {
+                bar.add_barrel(s, by, tl * 0.15, r * 1.95, r * 0.15, r * 0.11, 8, MatQuad::Armor);
+                bar.add_barrel(s, by, r * 1.70, r * 2.02, r * 0.18, r * 0.14, 8, MatQuad::Glow);
+            }
+        } else if flame {
+            // Thick twin pressurized incinerator barrels
+            bar.add_barrel(0.0, by, tl * 0.1, r * 1.55, r * 0.24, r * 0.20, 8, MatQuad::Armor);
+            bar.add_barrel(0.0, by, r * 1.38, r * 1.65, r * 0.26, r * 0.28, 8, MatQuad::Glow);
+        } else {
+            // Sleek single laser cannon with glowing cooling fins
+            bar.add_barrel(0.0, by, tl * 0.15, r * 1.75, r * 0.14, r * 0.10, 8, MatQuad::Armor);
+            bar.add_barrel(0.0, by, r * 1.48, r * 1.82, r * 0.16, r * 0.12, 8, MatQuad::Glow);
+        }
+        sc.add_node("barrel", Some(t_idx), [0.0, 0.0, 0.0], bar);
+        return sc;
+    }
+
+    // =========================================================================
+    // 5. AIRCRAFT (swept-wing fighters, stealth bombers, VTOL gunships & transports!)
+    // =========================================================================
+    if shape.starts_with("air_") {
+        let mut body = MeshBuilder::new();
+        let gunship = shape == "air_gunship";
+        let transport = shape == "air_transport";
+        let bomber = shape == "air_bomber" || shape == "air_bomber_adv";
+        let scout = shape == "air_scout";
+        let fab = shape.starts_with("air_fabber");
+
+        if gunship || transport || fab {
+            // Aggressive armored VTOL fuselage + cockpit + twin side engine nacelles + spinning rotors!
+            let f_len = if transport { r * 2.7 } else { r * 2.2 };
+            let f_w = if transport { r * 1.05 } else { r * 0.78 };
+            body.add_prism(0.0, -r * 0.25, r * 0.55, 0.0, f_w * 0.85, f_len * 0.92, f_w * 0.65, f_len * 0.70, -r * 0.1, MatQuad::Primary);
+            // Tapered nosecone & glowing cockpit canopy
+            body.add_prism(0.0, -r * 0.15, r * 0.42, f_len * 0.52, f_w * 0.65, f_len * 0.35, f_w * 0.25, f_len * 0.12, -f_len * 0.1, MatQuad::Armor);
+            body.add_dome(0.0, r * 0.36, f_len * 0.22, f_w * 0.36, r * 0.28, f_len * 0.24, 8, 3, MatQuad::Glow);
+            // Stub weapon wings & twin ducted rotor pylons
+            body.add_swept_wing(f_w * 0.38, r * 0.18, 0.0, r * 1.15, r * 0.68, r * 0.40, -r * 0.18, r * 0.10, 0.22, MatQuad::Secondary);
+            // Twin tailbooms + stabilizer
+            for s in [-1.0f32, 1.0f32] {
+                body.add_barrel(s * f_w * 0.36, r * 0.16, -f_len * 0.85, -f_len * 0.30, 0.22, 0.26, 6, MatQuad::Armor);
+                body.add_ring(s * (f_w * 0.38 + r * 1.05), r * 0.28, 0.0, r * 0.64, r * 0.52, 0.26, 10, MatQuad::Armor);
+            }
+            body.add_box(0.0, r * 0.32, -f_len * 0.82, f_w * 1.25, 0.16, 0.55, MatQuad::Primary);
+            let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+            // Spinning VTOL lift rotors (`rotor_l`, `rotor_r`)
+            for (rname, side) in [("rotor_l", -1.0f32), ("rotor_r", 1.0f32)] {
+                let mut rot = MeshBuilder::new();
+                rot.add_frustum(0.0, 0.0, -0.1, 0.22, 0.18, 0.12, 6, MatQuad::Glow);
+                rot.add_box(0.0, 0.10, 0.0, r * 1.05, 0.07, 0.18, MatQuad::Secondary);
+                rot.add_box(0.0, 0.10, 0.0, 0.18, 0.07, r * 1.05, MatQuad::Secondary);
+                sc.add_node(rname, Some(body_idx), [side * (f_w * 0.38 + r * 1.05), r * 0.32, 0.0], rot);
+            }
+
+            if gunship {
+                // Slewing chin autocannon turret
+                let mut tur = MeshBuilder::new();
+                tur.add_dome(0.0, -0.25, 0.0, 0.42, 0.28, 0.48, 8, 3, MatQuad::Armor);
+                let t_idx = sc.add_node("turret", Some(body_idx), [0.0, -r * 0.22, f_len * 0.38], tur);
+                let mut bar = MeshBuilder::new();
+                bar.add_barrel(0.0, -0.28, 0.0, r * 1.25, 0.14, 0.10, 8, MatQuad::Glow);
+                sc.add_node("barrel", Some(t_idx), [0.0, 0.0, 0.0], bar);
+            }
+            return sc;
+        }
+
+        // Fixed-wing jet fighter / T2 forward-swept fighter / flying-wing stealth bomber / needle scout
+        let f_len = if bomber { r * 2.5 } else if scout { r * 2.1 } else { r * 2.4 };
+        let f_w = if bomber { r * 1.1 } else { r * 0.62 };
+        // Tapered sleek fuselage
+        body.add_barrel(0.0, 0.0, -f_len * 0.48, f_len * 0.25, f_w * 0.56, f_w * 0.48, 8, MatQuad::Primary);
+        body.add_barrel(0.0, 0.0, f_len * 0.25, f_len * 0.65, f_w * 0.48, 0.08, 8, MatQuad::Armor);
+        // Bubble cockpit canopy
+        body.add_dome(0.0, f_w * 0.32, f_len * 0.16, f_w * 0.34, f_w * 0.32, f_len * 0.24, 8, 3, MatQuad::Glow);
+        // Swept wings (forward-swept for T2 fighter, broad flying-wing for bomber, razor delta for T1 fighter)
+        let sweep = if tier2 && shape == "air_fighter_adv" {
+            r * 0.55
+        } else if bomber {
+            -r * 0.95
+        } else {
+            -r * 0.85
+        };
+        let span = if bomber { r * 2.25 } else if scout { r * 1.45 } else { r * 1.70 };
+        let chord = if bomber { r * 1.45 } else { r * 1.05 };
+        body.add_swept_wing(f_w * 0.34, 0.0, -r * 0.12, span, chord, chord * 0.28, sweep, if bomber { -0.15 } else { 0.18 }, 0.22, MatQuad::Primary);
+        // Twin canted V-tailfins
+        for s in [-1.0f32, 1.0f32] {
+            body.add_prism(s * f_w * 0.55, 0.08, r * 0.68, -f_len * 0.38, 0.14, r * 0.72, 0.08, r * 0.32, -r * 0.22, MatQuad::Secondary);
+            // Glowing twin jet afterburners
+            body.add_barrel(s * f_w * 0.34, 0.0, -f_len * 0.58, -f_len * 0.30, 0.24, 0.30, 8, MatQuad::Armor);
+            body.add_sphere(s * f_w * 0.34, 0.0, -f_len * 0.60, 0.20, 0.20, 0.32, 8, 3, MatQuad::Glow);
+        }
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+        if scout {
+            let mut dish = MeshBuilder::new();
+            dish.add_ring(0.0, 0.0, 0.0, r * 0.55, r * 0.32, 0.14, 10, MatQuad::Glow);
+            sc.add_node("spin_ring", Some(body_idx), [0.0, -r * 0.30, 0.0], dish);
+        }
+        return sc;
+    }
+
+    // =========================================================================
+    // 6. NAVAL WARSHIPS & SUBMARINES (tapered V-bow hulls, bridges, slewing deck turrets!)
+    // =========================================================================
+    if shape.starts_with("sea_") {
+        let mut body = MeshBuilder::new();
+        let is_sub = shape.contains("sub");
+        if is_sub {
+            // Sleek teardrop submarine hull + conning tower + dive planes + glowing prop ring
+            body.add_sphere(0.0, 0.0, 0.0, r * 0.64, r * 0.46, r * 2.15, 12, 5, MatQuad::Armor);
+            body.add_prism(0.0, r * 0.32, r * 0.96, r * 0.32, r * 0.36, r * 0.95, r * 0.26, r * 0.65, -r * 0.08, MatQuad::Primary);
+            body.add_swept_wing(r * 0.22, r * 0.58, r * 0.38, r * 0.48, 0.45, 0.28, -0.1, 0.0, 0.10, MatQuad::Secondary);
+            body.add_box(0.0, r * 0.72, r * 0.72, r * 0.24, 0.14, 0.14, MatQuad::Glow);
+            let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+            let mut rot = MeshBuilder::new();
+            rot.add_ring(0.0, 0.0, 0.0, r * 0.36, r * 0.22, 0.18, 8, MatQuad::Glow);
+            sc.add_node("spin_ring", Some(body_idx), [0.0, 0.0, -r * 2.05], rot);
+            return sc;
+        }
+
+        let ship_len = if shape == "sea_battleship" || shape == "sea_carrier" { r * 3.4 } else { r * 2.8 };
+        let half_w = r * 0.78;
+        let deck_y = r * 0.52;
+        body.add_warship_hull(half_w, -0.2, deck_y, ship_len, MatQuad::Armor, MatQuad::Secondary);
+        // Stepped armored superstructure bridge
+        body.add_prism(0.0, deck_y, deck_y + r * 0.65, -ship_len * 0.06, half_w * 0.95, ship_len * 0.34, half_w * 0.70, ship_len * 0.24, 0.0, MatQuad::Primary);
+        body.add_prism(0.0, deck_y + r * 0.65, deck_y + r * 1.12, -ship_len * 0.04, half_w * 0.64, ship_len * 0.18, half_w * 0.50, ship_len * 0.14, 0.0, MatQuad::Armor);
+        body.add_box(0.0, deck_y + r * 0.95, -ship_len * 0.04 + ship_len * 0.08, half_w * 0.46, 0.20, 0.14, MatQuad::Glow);
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        // Spinning mast radar dish
+        let mut dish = MeshBuilder::new();
+        dish.add_radar_dish(r * 0.36, 8);
+        sc.add_node("radar_dish", Some(body_idx), [0.0, deck_y + r * 1.42, -ship_len * 0.05], dish);
+
+        // Fore deck slewing turret
+        let mut tur = MeshBuilder::new();
+        tur.add_prism(0.0, 0.0, r * 0.44, 0.0, half_w * 0.72, r * 0.76, half_w * 0.56, r * 0.56, 0.0, MatQuad::Primary);
+        let t_idx = sc.add_node("turret", Some(body_idx), [0.0, deck_y + 0.05, ship_len * 0.24], tur);
+        let mut bar = MeshBuilder::new();
+        let barrels = if shape == "sea_battleship" { 3 } else { 2 };
+        for k in 0..barrels {
+            let off = (k as f32 - (barrels as f32 - 1.0) * 0.5) * (r * 0.24);
+            bar.add_barrel(off, r * 0.24, 0.0, r * 1.45, r * 0.11, r * 0.08, 8, MatQuad::Armor);
+            bar.add_barrel(off, r * 0.24, r * 1.32, r * 1.52, r * 0.13, r * 0.10, 6, MatQuad::Glow);
+        }
+        sc.add_node("barrel", Some(t_idx), [0.0, 0.0, 0.0], bar);
+        return sc;
+    }
+
+    // =========================================================================
+    // 7. ORBITAL UNITS & INTERPLANETARY SUPERSTRUCTURES
+    // =========================================================================
+    if shape.starts_with("orb_") {
+        let mut body = MeshBuilder::new();
+        body.add_frustum(0.0, 0.0, -r * 0.35, r * 0.35, r * 0.92, r * 0.72, 8, MatQuad::Primary);
+        body.add_dome(0.0, r * 0.32, 0.0, r * 0.58, r * 0.40, r * 0.58, 10, 4, MatQuad::Armor);
+        body.add_sphere(0.0, 0.0, 0.0, r * 0.45, r * 0.45, r * 0.45, 10, 4, MatQuad::Glow);
+        // Solar wing arrays
+        body.add_swept_wing(r * 0.72, 0.0, 0.0, r * 1.35, r * 0.85, r * 0.65, 0.0, 0.0, 0.16, MatQuad::Secondary);
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        let mut ring = MeshBuilder::new();
+        ring.add_ring(0.0, 0.0, 0.0, r * 1.45, r * 1.22, 0.30, 14, MatQuad::Glow);
+        sc.add_node("spin_ring", Some(body_idx), [0.0, 0.0, 0.0], ring);
+        return sc;
+    }
+
+    // =========================================================================
+    // 8. FACTORIES (vaulted industrial bays + holographic pad + sweeping gantry!)
+    // =========================================================================
+    if shape.starts_with("factory_") {
+        let mut body = MeshBuilder::new();
+        let fw = bw * 0.92;
+        let fl = bl * 0.92;
+        let fh = bh * 0.92;
+        // Heavy chamfered armored foundation plinth
+        body.add_prism(0.0, 0.0, fh * 0.18, 0.0, fw * 1.06, fl * 1.06, fw * 0.98, fl * 0.98, 0.0, MatQuad::Armor);
+        // Glowing central build-bay holographic pad
+        body.add_box(0.0, fh * 0.20, fl * 0.04, fw * 0.56, 0.22, fl * 0.62, MatQuad::Glow);
+        // Twin sloped industrial side bastions (leaving front +Z open for unit exit!)
+        for s in [-1.0f32, 1.0f32] {
+            body.add_prism(s * fw * 0.39, fh * 0.18, fh * 0.96, -fl * 0.04, fw * 0.24, fl * 0.88, fw * 0.16, fl * 0.72, -fl * 0.04, MatQuad::Primary);
+            // Diagonal structural buttresses
+            body.add_prism(s * fw * 0.46, fh * 0.18, fh * 0.62, fl * 0.22, fw * 0.12, fl * 0.24, fw * 0.08, fl * 0.12, 0.0, MatQuad::Secondary);
+            body.add_prism(s * fw * 0.46, fh * 0.18, fh * 0.62, -fl * 0.24, fw * 0.12, fl * 0.24, fw * 0.08, fl * 0.12, 0.0, MatQuad::Secondary);
+        }
+        // Rear turbine / fabrication core housing
+        body.add_prism(0.0, fh * 0.18, fh * 0.84, -fl * 0.38, fw * 0.64, fl * 0.24, fw * 0.54, fl * 0.18, 0.0, MatQuad::Secondary);
+        body.add_frustum(0.0, -fl * 0.36, fh * 0.84, fh * 1.15, fw * 0.16, fw * 0.10, 8, MatQuad::Armor);
+        if tier2 {
+            // Iconic T2 twin glowing power arches & status beacons
+            for s in [-1.0f32, 1.0f32] {
+                body.add_frustum(s * fw * 0.40, -fl * 0.34, fh * 0.95, fh * 1.48, fw * 0.07, fw * 0.04, 6, MatQuad::Armor);
+                body.add_sphere(s * fw * 0.40, fh * 1.52, -fl * 0.34, fw * 0.08, fw * 0.08, fw * 0.08, 8, 3, MatQuad::Glow);
+            }
+        }
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        // Sweeping overhead fabrication gantry bridge (`gantry` glides smoothly along Z while producing!)
+        let mut gantry = MeshBuilder::new();
+        gantry.add_prism(0.0, fh * 0.84, fh * 1.04, 0.0, fw * 0.84, fl * 0.16, fw * 0.78, fl * 0.12, 0.0, MatQuad::Armor);
+        gantry.add_box(0.0, fh * 0.80, 0.0, fw * 0.44, 0.22, fl * 0.08, MatQuad::Glow);
+        for s in [-1.0f32, 1.0f32] {
+            gantry.add_limb([s * fw * 0.22, fh * 0.80, 0.0], [s * fw * 0.14, fh * 0.46, 0.0], 0.35, 0.22, 6, MatQuad::Secondary);
+            gantry.add_sphere(s * fw * 0.14, fh * 0.42, 0.0, 0.34, 0.34, 0.34, 6, 2, MatQuad::Glow);
+        }
+        sc.add_node("gantry", Some(body_idx), [0.0, 0.0, 0.0], gantry);
+        return sc;
+    }
+
+    // =========================================================================
+    // 9. ECONOMY STRUCTURES (pumping Extractors, spinning Fusion Plants, Storage!)
+    // =========================================================================
+    if shape == "extractor" || shape == "extractor_adv" {
+        let mut body = MeshBuilder::new();
+        let rad = bw * 0.48;
+        body.add_frustum(0.0, 0.0, 0.0, bh * 0.20, rad, rad * 0.86, 8, MatQuad::Armor);
+        // 4 angled industrial support struts around the drill shaft
+        for i in 0..4 {
+            let a = i as f32 * (PI * 0.5) + PI * 0.25;
+            let (s, c) = a.sin_cos();
+            body.add_limb([c * rad * 0.78, bh * 0.15, s * rad * 0.78], [c * rad * 0.34, bh * 0.92, s * rad * 0.34], rad * 0.14, rad * 0.10, 6, MatQuad::Primary);
+        }
+        body.add_ring(0.0, bh * 0.92, 0.0, rad * 0.48, rad * 0.28, bh * 0.16, 8, MatQuad::Secondary);
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        // Reciprocating + rotating central core extractor drill (`drill`)
+        let mut drill = MeshBuilder::new();
+        drill.add_frustum(0.0, 0.0, bh * 0.05, bh * 1.05, rad * 0.22, rad * 0.18, 8, MatQuad::Armor);
+        drill.add_ring(0.0, bh * 0.55, 0.0, rad * 0.36, rad * 0.20, bh * 0.14, 8, MatQuad::Glow);
+        if tier2 {
+            drill.add_ring(0.0, bh * 0.78, 0.0, rad * 0.44, rad * 0.26, bh * 0.12, 8, MatQuad::Glow);
+        }
+        sc.add_node("drill", Some(body_idx), [0.0, 0.0, 0.0], drill);
+        return sc;
+    }
+
+    if shape == "energy_plant" || shape == "energy_plant_adv" {
+        let mut body = MeshBuilder::new();
+        let rad = bw * 0.48;
+        body.add_frustum(0.0, 0.0, 0.0, bh * 0.22, rad, rad * 0.85, 8, MatQuad::Armor);
+        // Glowing central fusion plasma orb
+        body.add_sphere(0.0, bh * 0.56, 0.0, rad * 0.42, bh * 0.34, rad * 0.42, 12, 5, MatQuad::Glow);
+        // 3 radial cooling fins
+        for i in 0..3 {
+            let a = i as f32 * (TAU / 3.0);
+            let (s, c) = a.sin_cos();
+            body.add_limb([c * rad * 0.82, bh * 0.18, s * rad * 0.82], [c * rad * 0.52, bh * 0.92, s * rad * 0.52], rad * 0.15, rad * 0.11, 6, MatQuad::Primary);
+        }
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        // Counter-rotating containment rings (`spin_ring` + `spin_ring2`)
+        let mut r1 = MeshBuilder::new();
+        r1.add_ring(0.0, 0.0, 0.0, rad * 0.78, rad * 0.62, bh * 0.12, 12, MatQuad::Secondary);
+        sc.add_node("spin_ring", Some(body_idx), [0.0, bh * 0.52, 0.0], r1);
+
+        if tier2 {
+            let mut r2 = MeshBuilder::new();
+            r2.add_ring(0.0, 0.0, 0.0, rad * 0.64, rad * 0.50, bh * 0.10, 12, MatQuad::Glow);
+            sc.add_node("spin_ring2", Some(body_idx), [0.0, bh * 0.78, 0.0], r2);
+        }
+        return sc;
+    }
+
+    if shape == "radar" || shape == "radar_adv" {
+        let mut body = MeshBuilder::new();
+        let rad = bw * 0.42;
+        body.add_frustum(0.0, 0.0, 0.0, bh * 0.24, rad, rad * 0.68, 8, MatQuad::Armor);
+        body.add_frustum(0.0, 0.0, bh * 0.24, bh * 0.78, rad * 0.32, rad * 0.18, 8, MatQuad::Secondary);
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        // Continuously sweeping curved parabolic dish!
+        let mut dish = MeshBuilder::new();
+        dish.add_radar_dish(rad * if tier2 { 1.15 } else { 0.88 }, 12);
+        sc.add_node("radar_dish", Some(body_idx), [0.0, bh * 0.86, 0.0], dish);
+        return sc;
+    }
+
+    if shape == "teleporter" {
+        let mut body = MeshBuilder::new();
+        let rad = bw * 0.48;
+        body.add_frustum(0.0, 0.0, 0.0, bh * 0.18, rad, rad * 0.88, 12, MatQuad::Armor);
+        body.add_ring(0.0, bh * 0.55, 0.0, rad * 0.84, rad * 0.66, bh * 0.22, 12, MatQuad::Primary);
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        let mut r1 = MeshBuilder::new();
+        r1.add_ring(0.0, 0.0, 0.0, rad * 0.64, rad * 0.52, bh * 0.16, 12, MatQuad::Glow);
+        sc.add_node("spin_ring", Some(body_idx), [0.0, bh * 0.55, 0.0], r1);
+        return sc;
+    }
+
+    // =========================================================================
+    // 10. DEFENSE TURRETS, ARTILLERY, SUPERWEAPONS & MISC STRUCTURES
+    // =========================================================================
+    if shape.starts_with("turret_") || shape == "artillery" || shape == "nuke_silo" || shape == "anti_nuke" || shape == "unit_cannon" || shape == "catalyst" || shape == "planet_engine" {
+        let mut body = MeshBuilder::new();
+        let rad = bw * 0.46;
+        // Octagonal armored bunker pedestal
+        body.add_frustum(0.0, 0.0, 0.0, bh * 0.42, rad, rad * 0.78, 8, MatQuad::Armor);
+        body.add_frustum(0.0, 0.0, bh * 0.36, bh * 0.52, rad * 0.82, rad * 0.72, 8, MatQuad::Secondary);
+        let body_idx = sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+
+        if shape == "nuke_silo" || shape == "anti_nuke" {
+            // Iconic vertical missile warhead peeking out of armored silo collar
+            let mut sil = MeshBuilder::new();
+            sil.add_ring(0.0, bh * 0.56, 0.0, rad * 0.76, rad * 0.52, bh * 0.22, 10, MatQuad::Primary);
+            sil.add_frustum(0.0, 0.0, bh * 0.35, bh * 1.10, rad * 0.34, rad * 0.28, 10, MatQuad::Armor);
+            sil.add_frustum(0.0, 0.0, bh * 1.10, bh * 1.55, rad * 0.28, 0.12, 10, MatQuad::Glow);
+            sc.add_node("drill", Some(body_idx), [0.0, 0.0, 0.0], sil);
+            return sc;
+        }
+        if shape == "catalyst" || shape == "planet_engine" {
+            let mut ring = MeshBuilder::new();
+            ring.add_ring(0.0, 0.0, 0.0, rad * 0.92, rad * 0.72, bh * 0.22, 12, MatQuad::Glow);
+            sc.add_node("spin_ring", Some(body_idx), [0.0, bh * 0.85, 0.0], ring);
+            return sc;
+        }
+
+        // Slewing armored turret head (`turret`) + recoiling twin/quad barrels (`barrel`)
+        let mut tur = MeshBuilder::new();
+        tur.add_prism(0.0, 0.0, bh * 0.42, 0.0, rad * 1.15, rad * 1.25, rad * 0.86, rad * 0.92, -rad * 0.1, MatQuad::Primary);
+        tur.add_dome(0.0, bh * 0.38, -rad * 0.08, rad * 0.45, bh * 0.22, rad * 0.45, 8, 3, MatQuad::Glow);
+        let t_idx = sc.add_node("turret", Some(body_idx), [0.0, bh * 0.50, 0.0], tur);
+
+        let mut bar = MeshBuilder::new();
+        let is_aa = shape == "turret_aa" || shape == "turret_ion";
+        let is_arty = shape == "artillery" || shape == "unit_cannon";
+        let by = bh * 0.24;
+        if is_arty {
+            bar.add_limb([0.0, by, 0.0], [0.0, by + bh * 0.65, rad * 1.65], rad * 0.24, rad * 0.18, 10, MatQuad::Armor);
+            bar.add_limb([0.0, by + bh * 0.56, rad * 1.42], [0.0, by + bh * 0.70, rad * 1.78], rad * 0.26, rad * 0.22, 8, MatQuad::Glow);
+        } else if is_aa {
+            for s in [-rad * 0.24, rad * 0.24] {
+                bar.add_limb([s, by, 0.0], [s, by + bh * 0.48, rad * 1.35], rad * 0.11, rad * 0.08, 8, MatQuad::Armor);
+                bar.add_sphere(s, by + bh * 0.50, rad * 1.40, rad * 0.11, rad * 0.11, rad * 0.11, 6, 2, MatQuad::Glow);
+            }
+        } else {
+            let count = if shape == "turret_heavy" || shape == "turret_med" { 2 } else { 1 };
+            for k in 0..count {
+                let off = (k as f32 - (count as f32 - 1.0) * 0.5) * (rad * 0.38);
+                bar.add_barrel(off, by, 0.0, rad * 1.45, rad * 0.14, rad * 0.10, 8, MatQuad::Armor);
+                bar.add_barrel(off, by, rad * 1.24, rad * 1.54, rad * 0.17, rad * 0.13, 8, MatQuad::Glow);
+            }
+        }
+        sc.add_node("barrel", Some(t_idx), [0.0, 0.0, 0.0], bar);
+        return sc;
+    }
+
+    // Default fallback (storage / walls / mines): clean chamfered industrial node
+    let mut body = MeshBuilder::new();
+    let rad = bw * 0.44;
+    if shape == "mine" {
+        body.add_dome(0.0, 0.0, 0.0, rad, bh * 0.5, rad, 10, 3, MatQuad::Armor);
+        body.add_sphere(0.0, bh * 0.45, 0.0, rad * 0.35, bh * 0.25, rad * 0.35, 8, 3, MatQuad::Glow);
+    } else if shape == "storage" {
+        body.add_frustum(0.0, 0.0, 0.0, bh * 0.18, rad, rad * 0.92, 8, MatQuad::Armor);
+        body.add_frustum(0.0, 0.0, bh * 0.18, bh * 0.82, rad * 0.72, rad * 0.68, 12, MatQuad::Primary);
+        body.add_ring(0.0, bh * 0.52, 0.0, rad * 0.78, rad * 0.68, bh * 0.14, 12, MatQuad::Glow);
+        body.add_dome(0.0, bh * 0.80, 0.0, rad * 0.68, bh * 0.25, rad * 0.68, 12, 3, MatQuad::Secondary);
+    } else {
+        body.add_chamfer_box(0.0, bh * 0.42, 0.0, bw * 0.86, bh * 0.84, bl * 0.86, bw * 0.12, MatQuad::Primary);
+        body.add_box(0.0, bh * 0.88, 0.0, bw * 0.46, bh * 0.12, bl * 0.46, MatQuad::Glow);
+    }
+    sc.add_node("body", None, [0.0, 0.0, 0.0], body);
+    sc
 }
 
-fn generate_props(out_dir: &Path) -> Result<(), String> {
-    let props_dir = out_dir.join("models/props");
-    std::fs::create_dir_all(&props_dir).map_err(|e| format!("mkdir props: {e}"))?;
+/// High-detail 512x512 sci-fi hard-surface PBR panel texture atlases (diffuse + mask + material + normal).
+fn write_shared_textures(out_dir: &Path) -> Result<(), String> {
+    let w = 512u32;
+    let h = 512u32;
+    let tex_dir = out_dir.join("textures/units");
+    std::fs::create_dir_all(&tex_dir).map_err(|e| e.to_string())?;
 
-    let specs: &[(&str, [f32; 4], f32, f32, fn(&mut MeshBuilder))] = &[
-        ("pine_tree", [0.16, 0.34, 0.16, 1.0], 0.0, 0.9, |m| {
-            m.add_frustum(0.0, 0.0, 0.0, 2.2, 0.45, 0.30, 6, MatQuad::Armor);
-            m.add_frustum(0.0, 0.0, 1.8, 5.2, 2.1, 0.4, 7, MatQuad::Primary);
-            m.add_frustum(0.0, 0.0, 4.2, 7.6, 1.5, 0.1, 7, MatQuad::Primary);
-        }),
-        ("tropical_palm", [0.18, 0.42, 0.18, 1.0], 0.0, 0.85, |m| {
-            m.add_frustum(0.0, 0.0, 0.0, 5.6, 0.48, 0.28, 6, MatQuad::Armor);
-            for k in 0..5 {
-                let ang = k as f32 * std::f32::consts::TAU / 5.0;
-                let (s, c) = ang.sin_cos();
-                m.add_box(c * 1.4, 5.7, s * 1.4, 1.9, 0.25, 0.9, MatQuad::Primary);
-            }
-        }),
-        ("desert_cactus", [0.24, 0.40, 0.20, 1.0], 0.0, 0.88, |m| {
-            m.add_frustum(0.0, 0.0, 0.0, 4.2, 0.55, 0.48, 6, MatQuad::Primary);
-            m.add_box(0.85, 2.4, 0.0, 1.2, 0.5, 0.5, MatQuad::Primary);
-            m.add_frustum(1.25, 0.0, 2.4, 3.8, 0.35, 0.32, 6, MatQuad::Primary);
-        }),
-        ("basalt_spire", [0.24, 0.19, 0.20, 1.0], 0.15, 0.82, |m| {
-            m.add_frustum(0.0, 0.0, 0.0, 5.5, 1.6, 0.5, 6, MatQuad::Armor);
-            m.add_frustum(1.1, 0.8, 0.0, 3.4, 1.0, 0.3, 6, MatQuad::Armor);
-        }),
-        ("cryo_crystal", [0.55, 0.84, 0.96, 1.0], 0.25, 0.25, |m| {
-            m.add_frustum(0.0, 0.0, 0.0, 5.2, 1.1, 0.12, 6, MatQuad::Primary);
-            m.add_frustum(-0.9, 0.6, 0.0, 3.4, 0.7, 0.1, 6, MatQuad::Primary);
-        }),
-        ("lunar_boulder", [0.46, 0.48, 0.52, 1.0], 0.05, 0.92, |m| {
-            m.add_frustum(0.0, 0.0, 0.0, 2.2, 1.9, 1.1, 7, MatQuad::Armor);
-        }),
-        ("rock_massif_a", [0.42, 0.40, 0.37, 1.0], 0.05, 0.92, |m| {
-            m.add_frustum(0.0, 0.0, 0.0, 12.0, 14.0, 8.5, 9, MatQuad::Armor);
-            m.add_frustum(3.5, -2.5, 4.0, 16.5, 8.0, 2.5, 8, MatQuad::Armor);
-            m.add_frustum(-4.0, 3.0, 2.0, 13.0, 7.5, 3.0, 7, MatQuad::Armor);
-        }),
-        ("rock_massif_b", [0.54, 0.44, 0.32, 1.0], 0.05, 0.90, |m| {
-            m.add_frustum(0.0, 0.0, 0.0, 14.0, 14.0, 10.5, 8, MatQuad::Armor);
-            m.add_frustum(-2.0, 1.5, 8.0, 17.5, 9.0, 6.5, 8, MatQuad::Armor);
-        }),
-        ("rock_massif_lava", [0.22, 0.17, 0.18, 1.0], 0.12, 0.85, |m| {
-            m.add_frustum(0.0, 0.0, 0.0, 15.0, 14.0, 6.0, 7, MatQuad::Armor);
-            m.add_frustum(2.5, 2.0, 0.0, 11.0, 9.0, 3.5, 6, MatQuad::Armor);
-        }),
-        ("rock_massif_ice", [0.68, 0.82, 0.92, 1.0], 0.18, 0.45, |m| {
-            m.add_frustum(0.0, 0.0, 0.0, 16.0, 14.0, 4.5, 6, MatQuad::Primary);
-            m.add_frustum(-3.5, -2.0, 0.0, 12.0, 8.5, 2.5, 6, MatQuad::Primary);
-        }),
+    // 4 distinct sleek aerospace alloy PBR material classes: mech, armor, aero, struct
+    let classes: &[(&str, [f32; 3], [f32; 3], [f32; 3], u8, u8)] = &[
+        // (name, dark_obsidian_armor, high_contrast_primary, sleek_secondary, gloss, metallic)
+        ("mech",   [58.0, 66.0, 78.0],  [226.0, 232.0, 240.0], [114.0, 124.0, 138.0], 215, 245),
+        ("armor",  [52.0, 58.0, 66.0],  [218.0, 224.0, 230.0], [104.0, 114.0, 126.0], 195, 235),
+        ("aero",   [64.0, 74.0, 88.0],  [234.0, 240.0, 248.0], [128.0, 138.0, 152.0], 235, 250),
+        ("struct", [56.0, 64.0, 72.0],  [220.0, 226.0, 234.0], [110.0, 118.0, 128.0], 198, 232),
     ];
 
-    for (name, color, metal, rough, build_fn) in specs {
-        let mut m = MeshBuilder::new();
-        build_fn(&mut m);
-        let glb = m.to_glb(*color, *metal, *rough);
-        let p = props_dir.join(format!("{name}.glb"));
-        std::fs::write(&p, glb).map_err(|e| format!("write {}: {e}", p.display()))?;
+    for &(cname, d_dark, d_pri, d_sec, gloss, metal) in classes {
+        let mut diff = vec![0u8; (w * h * 4) as usize];
+        let mut mask = vec![0u8; (w * h * 4) as usize];
+        let mut mat = vec![0u8; (w * h * 4) as usize];
+        let mut height = vec![0.5f32; (w * h) as usize];
+
+        for y in 0..h {
+            for x in 0..w {
+                let right = x >= w / 2;
+                let bottom = y >= h / 2;
+                let lx = (x % (w / 2)) as i32;
+                let ly = (y % (h / 2)) as i32;
+                let s = (w / 2) as i32;
+
+                // Clean architectural sci-fi panel geometry (ZERO gritty noise!)
+                let border = lx < 5 || ly < 5 || lx >= s - 5 || ly >= s - 5;
+                let seam_main = ((lx - s / 2).abs() == 0 || (ly - s / 2).abs() == 0)
+                    && lx > 10 && ly > 10 && lx < s - 10 && ly < s - 10;
+                let seam_sub = (ly == s / 4 || ly == 3 * s / 4) && lx > 22 && lx < s - 22;
+                let diag_cut = cname == "aero" && ((lx + ly - s).abs() <= 1) && lx > 30 && lx < s - 30;
+                let vent = lx > 28 && lx < 92 && ly > s - 62 && ly < s - 22 && (ly % 7 < 2);
+                let hazard = cname == "struct" && ly > s - 24 && ly < s - 10 && (((lx + ly) / 14) % 2 == 0);
+                let rivet = ((lx - 18).abs() <= 1 || (lx - (s - 19)).abs() <= 1)
+                    && ((ly - 18).abs() <= 1 || (ly - (s - 19)).abs() <= 1);
+                // Smooth subtle aerospace directional sheen gradient across each panel
+                let panel_grad = 0.94 + 0.12 * (1.0 - (ly % (s / 2)) as f32 / (s as f32 * 0.5));
+
+                // Smooth heightfield for crisp Sobel panel bevel normals
+                let hf = if border || seam_main || diag_cut {
+                    0.15
+                } else if seam_sub || vent {
+                    0.28
+                } else if rivet {
+                    0.88
+                } else if lx < 9 || ly < 9 || lx >= s - 9 || ly >= s - 9 {
+                    0.76
+                } else {
+                    0.64
+                };
+                height[(y * w + x) as usize] = hf;
+
+                let shade = if border {
+                    0.52
+                } else if seam_main || diag_cut || vent {
+                    0.58
+                } else if seam_sub {
+                    0.78
+                } else if rivet {
+                    1.15
+                } else if hazard {
+                    0.76
+                } else {
+                    panel_grad
+                };
+
+                let (d_rgb, m_rgb, p_rgb) = match (right, bottom) {
+                    (false, false) => (d_dark, [12, 22, 0], [210, gloss, metal]),
+                    (true, false) => (d_pri, [242, 18, 0], [225, gloss, (metal as u16 * 9 / 10) as u8]),
+                    (false, true) => (d_sec, [38, 220, 0], [200, gloss.saturating_sub(15), metal]),
+                    (true, true) => {
+                        let dx = (lx - s / 2) as f32 / (s as f32 * 0.5);
+                        let dy = (ly - s / 2) as f32 / (s as f32 * 0.5);
+                        let glow = (1.18 - (dx * dx + dy * dy).sqrt() * 0.32).clamp(0.72, 1.18);
+                        ([248.0 * glow, 252.0 * glow, 255.0], [215, 35, 255], [255, 245, 110])
+                    }
+                };
+
+                let idx = ((y * w + x) * 4) as usize;
+                let k = if right && bottom { 1.0 } else { shade };
+                diff[idx] = (d_rgb[0] * k).clamp(0.0, 255.0) as u8;
+                diff[idx + 1] = (d_rgb[1] * k).clamp(0.0, 255.0) as u8;
+                diff[idx + 2] = (d_rgb[2] * k).clamp(0.0, 255.0) as u8;
+                diff[idx + 3] = 255;
+
+                let m_scale = if seam_main || border || vent { 0.40 } else { 1.0 };
+                mask[idx] = (m_rgb[0] as f32 * m_scale) as u8;
+                mask[idx + 1] = (m_rgb[1] as f32 * m_scale) as u8;
+                mask[idx + 2] = m_rgb[2];
+                mask[idx + 3] = 255;
+
+                mat[idx] = p_rgb[0];
+                mat[idx + 1] = if seam_main || vent || border { 45 } else { p_rgb[1] };
+                mat[idx + 2] = p_rgb[2];
+                mat[idx + 3] = 255;
+            }
+        }
+
+        // Bake crisp Sobel tangent-space normal map from panel heightfield
+        let mut norm = vec![0u8; (w * h * 4) as usize];
+        let at_h = |ix: i32, iy: i32| {
+            height[(iy.clamp(0, h as i32 - 1) as u32 * w + ix.clamp(0, w as i32 - 1) as u32) as usize]
+        };
+        for y in 0..h as i32 {
+            for x in 0..w as i32 {
+                let dx = (at_h(x + 1, y) - at_h(x - 1, y)) * 3.8;
+                let dy = (at_h(x, y + 1) - at_h(x, y - 1)) * 3.8;
+                let len = (dx * dx + dy * dy + 1.0).sqrt();
+                let idx = ((y as u32 * w + x as u32) * 4) as usize;
+                norm[idx] = (((-dx / len) * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0) as u8;
+                norm[idx + 1] = (((-dy / len) * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0) as u8;
+                norm[idx + 2] = (((1.0 / len) * 0.5 + 0.5).clamp(0.0, 1.0) * 255.0) as u8;
+                norm[idx + 3] = 255;
+            }
+        }
+
+        write_png(&tex_dir.join(format!("{cname}_diffuse.png")), w, h, &diff)?;
+        write_png(&tex_dir.join(format!("{cname}_mask.png")), w, h, &mask)?;
+        write_png(&tex_dir.join(format!("{cname}_material.png")), w, h, &mat)?;
+        write_png(&tex_dir.join(format!("{cname}_normal.png")), w, h, &norm)?;
     }
     Ok(())
 }
 
+fn unit_atlas_class(u: &UnitSpec) -> &'static str {
+    let s = u.shape_kind;
+    if s.starts_with("commander") || s.starts_with("bot_") || s.starts_with("fabber_bot") || s.starts_with("combat_fabber") {
+        "mech"
+    } else if s.starts_with("air_") || s.starts_with("orb_") {
+        "aero"
+    } else if s.starts_with("tank_") || s.starts_with("sea_") || s == "aa_veh" || s == "veh_scout" || s.starts_with("fabber_veh") {
+        "armor"
+    } else {
+        "struct"
+    }
+}
+
+pub fn write_png(path: &Path, w: u32, h: u32, rgba: &[u8]) -> Result<(), String> {
+    if let Some(p) = path.parent() {
+        std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
+    }
+    let file = std::fs::File::create(path).map_err(|e| format!("create {}: {e}", path.display()))?;
+    let bw = std::io::BufWriter::new(file);
+    let mut enc = png::Encoder::new(bw, w, h);
+    enc.set_color(png::ColorType::Rgba);
+    enc.set_depth(png::BitDepth::Eight);
+    let mut writer = enc.write_header().map_err(|e| e.to_string())?;
+    writer.write_image_data(rgba).map_err(|e| e.to_string())
+}
+
+/// Build an organic multi-tiered craggy rock cliff cluster instead of a plain smooth dome.
+fn build_craggy_rock(seed: u64, scale_x: f32, scale_y: f32, scale_z: f32) -> MeshBuilder {
+    let mut m = MeshBuilder::new();
+    let mut s = seed;
+    let mut next_f = || -> f32 {
+        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((s >> 33) as f32) / (u32::MAX as f32)
+    };
+    // Central stratified crag spire + 5 irregular shoulder outcrops
+    m.add_frustum(0.0, 0.0, -0.5, scale_y * 0.42, scale_x * 0.95, scale_x * 0.72, 7, MatQuad::Armor);
+    m.add_frustum(0.3, -0.2, scale_y * 0.38, scale_y * 0.88, scale_x * 0.68, scale_x * 0.32, 6, MatQuad::Secondary);
+    m.add_frustum(0.5, -0.3, scale_y * 0.82, scale_y * 1.08, scale_x * 0.30, 0.3, 5, MatQuad::Primary);
+    for k in 0..5 {
+        let a = k as f32 * (TAU / 5.0) + next_f() * 0.5;
+        let dist = scale_x * (0.42 + next_f() * 0.30);
+        let cx = a.cos() * dist;
+        let cz = a.sin() * dist * (scale_z / scale_x.max(1.0));
+        let rh = scale_y * (0.36 + next_f() * 0.42);
+        let rr = scale_x * (0.34 + next_f() * 0.24);
+        m.add_frustum(cx, cz, -0.4, rh, rr, rr * 0.42, 6, if k % 2 == 0 { MatQuad::Armor } else { MatQuad::Secondary });
+    }
+    m
+}
+
+/// Generate organic environmental prop GLBs (multi-tiered trees, craggy rock cliffs, crystals, boulders).
+fn generate_props(out_dir: &Path) -> Result<(), String> {
+    let props_dir = out_dir.join("models/props");
+    std::fs::create_dir_all(&props_dir).map_err(|e| e.to_string())?;
+    let tex_dir = out_dir.join("textures/props");
+    std::fs::create_dir_all(&tex_dir).map_err(|e| e.to_string())?;
+
+    let prop_tex = |name: &str, c_lo: [u8; 3], c_hi: [u8; 3]| -> Result<(), String> {
+        let mut rgba = vec![0u8; 64 * 64 * 4];
+        for y in 0..64u32 {
+            for x in 0..64u32 {
+                let top = y < 32;
+                let n = (((x.wrapping_mul(19) ^ y.wrapping_mul(37)) & 15) as i32 - 7) * 2;
+                let base = if top { c_hi } else { c_lo };
+                let idx = ((y * 64 + x) * 4) as usize;
+                rgba[idx] = (base[0] as i32 + n).clamp(0, 255) as u8;
+                rgba[idx + 1] = (base[1] as i32 + n).clamp(0, 255) as u8;
+                rgba[idx + 2] = (base[2] as i32 + n).clamp(0, 255) as u8;
+                rgba[idx + 3] = 255;
+            }
+        }
+        write_png(&tex_dir.join(format!("{name}.png")), 64, 64, &rgba)
+    };
+
+    prop_tex("pine", [82, 56, 36], [38, 86, 44])?;
+    prop_tex("palm", [108, 82, 52], [58, 124, 46])?;
+    prop_tex("cactus", [52, 108, 56], [76, 138, 72])?;
+    prop_tex("basalt", [52, 46, 48], [186, 82, 34])?;
+    prop_tex("crystal", [132, 198, 232], [198, 240, 255])?;
+    prop_tex("rock_earth", [92, 96, 90], [126, 128, 120])?;
+    prop_tex("rock_lava", [44, 38, 40], [160, 62, 24])?;
+    prop_tex("rock_ice", [144, 172, 198], [218, 236, 250])?;
+    prop_tex("rock_moon", [104, 106, 114], [142, 144, 152])?;
+
+    // Pine tree: tapered bark trunk + 4 rich layered evergreen tiers
+    let mut sc = SceneBuilder::new();
+    let mut m = MeshBuilder::new();
+    m.add_frustum(0.0, 0.0, 0.0, 3.8, 0.55, 0.28, 6, MatQuad::Secondary);
+    m.add_frustum(0.0, 0.0, 2.2, 5.4, 2.7, 0.65, 7, MatQuad::Primary);
+    m.add_frustum(0.0, 0.0, 4.2, 7.4, 2.1, 0.48, 7, MatQuad::Primary);
+    m.add_frustum(0.0, 0.0, 6.2, 9.2, 1.5, 0.30, 7, MatQuad::Primary);
+    m.add_frustum(0.0, 0.0, 8.0, 10.6, 0.9, 0.06, 6, MatQuad::Primary);
+    sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
+    sc.write_glb(&props_dir.join("pine_tree.glb"), "../../textures/props/pine.png")?;
+
+    // Tropical palm: curved segmented trunk + 6 arched frond canopies
+    let mut sc = SceneBuilder::new();
+    let mut m = MeshBuilder::new();
+    m.add_limb([0.0, 0.0, 0.0], [0.5, 4.0, 0.2], 0.50, 0.38, 6, MatQuad::Secondary);
+    m.add_limb([0.5, 4.0, 0.2], [1.1, 8.2, 0.4], 0.38, 0.24, 6, MatQuad::Secondary);
+    for i in 0..6 {
+        let a = i as f32 * (TAU / 6.0);
+        let (s, c) = a.sin_cos();
+        m.add_limb([1.1, 8.2, 0.4], [1.1 + c * 3.4, 7.6, 0.4 + s * 3.4], 0.55, 0.14, 5, MatQuad::Primary);
+    }
+    sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
+    sc.write_glb(&props_dir.join("tropical_palm.glb"), "../../textures/props/palm.png")?;
+
+    // Desert saguaro cactus
+    let mut sc = SceneBuilder::new();
+    let mut m = MeshBuilder::new();
+    m.add_frustum(0.0, 0.0, 0.0, 6.2, 0.65, 0.52, 8, MatQuad::Primary);
+    m.add_limb([0.5, 3.0, 0.0], [1.5, 3.3, 0.0], 0.38, 0.34, 6, MatQuad::Primary);
+    m.add_limb([1.5, 3.3, 0.0], [1.5, 5.4, 0.0], 0.36, 0.28, 6, MatQuad::Primary);
+    m.add_limb([-0.5, 2.4, 0.0], [-1.4, 2.7, 0.0], 0.36, 0.32, 6, MatQuad::Primary);
+    m.add_limb([-1.4, 2.7, 0.0], [-1.4, 4.5, 0.0], 0.34, 0.26, 6, MatQuad::Primary);
+    sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
+    sc.write_glb(&props_dir.join("desert_cactus.glb"), "../../textures/props/cactus.png")?;
+
+    // Basalt volcanic spire
+    let mut sc = SceneBuilder::new();
+    let mut m = MeshBuilder::new();
+    m.add_frustum(0.0, 0.0, 0.0, 8.6, 2.2, 0.45, 6, MatQuad::Armor);
+    m.add_frustum(1.6, 1.0, 0.0, 5.2, 1.3, 0.35, 6, MatQuad::Secondary);
+    m.add_frustum(-1.4, -0.9, 0.0, 4.4, 1.1, 0.3, 6, MatQuad::Primary);
+    sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
+    sc.write_glb(&props_dir.join("basalt_spire.glb"), "../../textures/props/basalt.png")?;
+
+    // Cryo crystal cluster
+    let mut sc = SceneBuilder::new();
+    let mut m = MeshBuilder::new();
+    m.add_limb([0.0, 0.0, 0.0], [0.4, 7.2, 0.2], 1.1, 0.14, 6, MatQuad::Primary);
+    m.add_limb([1.2, 0.0, 0.6], [2.2, 4.6, 1.1], 0.85, 0.12, 6, MatQuad::Secondary);
+    m.add_limb([-1.1, 0.0, -0.8], [-2.0, 3.8, -1.4], 0.72, 0.10, 6, MatQuad::Primary);
+    sc.add_node("prop", None, [0.0, 0.0, 0.0], m);
+    sc.write_glb(&props_dir.join("cryo_crystal.glb"), "../../textures/props/crystal.png")?;
+
+    // Lunar boulder
+    let mut sc = SceneBuilder::new();
+    sc.add_node("prop", None, [0.0, 0.0, 0.0], build_craggy_rock(77, 3.2, 2.6, 3.0));
+    sc.write_glb(&props_dir.join("lunar_boulder.glb"), "../../textures/props/rock_moon.png")?;
+
+    // Craggy multi-tiered rock massif formations (replacing the uniform domes!)
+    for (name, tex, seed, sx, sy, sz) in [
+        ("rock_massif_a", "rock_earth", 101u64, 12.0f32, 9.8f32, 11.2f32),
+        ("rock_massif_b", "rock_earth", 202u64, 11.2f32, 8.6f32, 12.2f32),
+        ("rock_massif_lava", "rock_lava", 303u64, 11.8f32, 11.2f32, 11.8f32),
+        ("rock_massif_ice", "rock_ice", 404u64, 11.5f32, 10.6f32, 11.5f32),
+    ] {
+        let mut sc = SceneBuilder::new();
+        sc.add_node("prop", None, [0.0, 0.0, 0.0], build_craggy_rock(seed, sx, sy, sz));
+        sc.write_glb(&props_dir.join(format!("{name}.glb")), &format!("../../textures/props/{tex}.png"))?;
+    }
+    Ok(())
+}
+
+/// Generate all 109 articulated unit GLBs, their 4 class PBR+Normal atlases, and all environmental prop GLBs.
 pub fn generate_all(out_dir: &Path, units: &[UnitSpec]) -> Result<(), String> {
-    let (diff, mask, mat) = build_unit_maps();
+    write_shared_textures(out_dir)?;
+
     for u in units {
         let glb_path = out_dir.join(&u.model);
-        if let Some(parent) = glb_path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("mkdir {}: {e}", parent.display()))?;
-        }
-        let mesh = build_unit_mesh(u);
-        let glb = mesh.to_glb([0.75, 0.78, 0.82, 1.0], 0.35, 0.55);
-        std::fs::write(&glb_path, glb).map_err(|e| format!("write {}: {e}", glb_path.display()))?;
-
-        let stem = glb_path.to_string_lossy().trim_end_matches(".glb").to_string();
-        write_png(Path::new(&format!("{stem}_diffuse.png")), 128, 128, &diff)?;
-        write_png(Path::new(&format!("{stem}_mask.png")), 128, 128, &mask)?;
-        write_png(Path::new(&format!("{stem}_material.png")), 128, 128, &mat)?;
+        let cname = unit_atlas_class(u);
+        let scene = build_unit_scene(u);
+        scene.write_glb(&glb_path, &format!("../../textures/units/{cname}_diffuse.png"))?;
     }
+
     generate_props(out_dir)?;
     Ok(())
 }

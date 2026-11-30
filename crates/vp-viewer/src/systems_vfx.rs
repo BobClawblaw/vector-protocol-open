@@ -13,13 +13,87 @@ use crate::Playback;
 use bevy::prelude::*;
 use vp_sim::sim::BodyKind;
 
+use std::collections::{HashMap, HashSet};
+
 pub struct SystemsVfxPlugin;
 
 impl Plugin for SystemsVfxPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<SystemBoardsSpawned>()
             .init_resource::<TransientBlasts>()
-            .add_systems(Update, (ensure_system_boards, draw_systems_vfx));
+            .init_resource::<WreckMeshes>()
+            .add_systems(Update, (ensure_system_boards, sync_wreck_meshes, draw_systems_vfx));
+    }
+}
+
+#[derive(Resource, Default)]
+struct WreckMeshes {
+    mesh: Option<Handle<Mesh>>,
+    mat: Option<Handle<StandardMaterial>>,
+    spawned: HashMap<u32, Entity>,
+}
+
+/// Sync real 3D charred metallic debris chunks to `world.wrecks` (replaces wireframe gizmos).
+fn sync_wreck_meshes(
+    mut commands: Commands,
+    pb: Res<Playback>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut wm: ResMut<WreckMeshes>,
+    mut tf_q: Query<&mut Transform>,
+) {
+    let world = &pb.replayer.world;
+    let sys = world.system_mode;
+    let live: HashSet<u32> = world.wrecks.iter().map(|w| w.id).collect();
+    wm.spawned.retain(|id, ent| {
+        if live.contains(id) {
+            true
+        } else {
+            commands.entity(*ent).despawn();
+            false
+        }
+    });
+    if world.wrecks.is_empty() {
+        return;
+    }
+    let mesh = wm.mesh.get_or_insert_with(|| meshes.add(Cuboid::new(1.5, 0.55, 1.1))).clone();
+    let mat = wm
+        .mat
+        .get_or_insert_with(|| {
+            materials.add(StandardMaterial {
+                base_color: Color::srgb(0.16, 0.15, 0.14),
+                emissive: LinearRgba::rgb(0.22, 0.06, 0.01),
+                metallic: 0.72,
+                perceptual_roughness: 0.65,
+                ..default()
+            })
+        })
+        .clone();
+
+    for w in &world.wrecks {
+        let frac = (w.metal.to_f64() / w.max_metal.to_f64().max(1.0)).clamp(0.25, 1.0) as f32;
+        let r = (w.radius.to_f64() as f32 * 0.55 * frac).clamp(1.2, 6.5);
+        let base_p = entity_bevy_pos(w.body, w.pos, sys);
+        let p = if sys {
+            Vec3::new(base_p.x, base_p.y + r * 0.25, base_p.z)
+        } else {
+            on_surface(base_p, r * 0.22)
+        };
+        let yaw = ((w.id.wrapping_mul(2654435761) >> 16) as f32 / 65535.0) * std::f32::consts::TAU;
+        let tilt = (((w.id.wrapping_mul(1597334677) >> 16) as f32 / 65535.0) - 0.5) * 0.45;
+        let tf = Transform::from_translation(p)
+            .with_rotation(Quat::from_euler(EulerRot::YXZ, yaw, tilt, tilt * 0.6))
+            .with_scale(Vec3::new(r, r * 0.85, r * 0.9));
+        if let Some(&ent) = wm.spawned.get(&w.id) {
+            if let Ok(mut cur) = tf_q.get_mut(ent) {
+                *cur = tf;
+            }
+        } else {
+            let ent = commands
+                .spawn((Mesh3d(mesh.clone()), MeshMaterial3d(mat.clone()), tf))
+                .id();
+            wm.spawned.insert(w.id, ent);
+        }
     }
 }
 
@@ -249,16 +323,7 @@ fn draw_systems_vfx(
         }
     }
 
-    // 2. Battlefield wreckage piles (metallic dark scrap rings, shrinking as reclaimed)
-    for w in &world.wrecks {
-        let p = ground(w.body, w.pos, 1.2);
-        let frac = (w.metal.to_f64() / w.max_metal.to_f64().max(1.0)).clamp(0.2, 1.0) as f32;
-        let r = (w.radius.to_f64() as f32 * 0.75 * frac).clamp(2.5, 14.0);
-        let col = Color::srgba(0.58, 0.52, 0.42, 0.85);
-        draw_ring_xz(&mut gizmos, p, r, col, 10);
-        gizmos.line(p + Vec3::new(-r * 0.7, 0.8, -r * 0.5), p + Vec3::new(r * 0.7, 2.0, r * 0.5), col);
-        gizmos.line(p + Vec3::new(-r * 0.5, 1.8, r * 0.6), p + Vec3::new(r * 0.5, 0.5, -r * 0.6), col);
-    }
+    // 2. Battlefield wreckage piles are rendered as real 3D charred debris meshes in `sync_wreck_meshes`.
 
     // 3. Repair & factory-assist beams (emerald-cyan welding arcs)
     for &(fid, tid) in &world.repair_beams {

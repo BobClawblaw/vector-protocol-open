@@ -666,8 +666,9 @@ fn draw_strategic_icons(
     mut q: Query<(&mut Transform, &mut Visibility)>,
     cam: Query<(&GlobalTransform, &Camera), With<crate::MainCamera>>,
 ) {
-    // Smoothly fade in strategic icons as camera pulls out toward orbit.
-    let fade = ((rig.distance - 230.0) / 140.0).clamp(0.0, 1.0);
+    // Smoothly fade in strategic icons only when zoomed far out to tactical overview,
+    // keeping combat, army, Uplink, and base shots 100% pure animated 3D models.
+    let fade = ((rig.distance - 580.0) / 180.0).clamp(0.0, 1.0);
     if fade <= 0.01 {
         for (_, (e, _)) in &si.batches {
             if let Ok((_, mut v)) = q.get_mut(*e) {

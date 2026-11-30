@@ -351,9 +351,9 @@ fn battle_candidates(
             .iter()
             .any(|u| entity_bevy_pos(u.body, u.pos, world.system_mode).distance(center) <= 170.0);
 
-        // Fit both opposing armies comfortably inside the fixed 16:9 C&C viewport!
-        let span = (max_dx * 0.9).max(max_dz * 1.45);
-        let dist = (span * 1.35 + 290.0).clamp(340.0, 560.0);
+        // Fit opposing armies closely with cinematic 3/4 RTS framing so animated units & VFX shine!
+        let span = (max_dx * 0.80).max(max_dz * 1.20);
+        let dist = (span * 0.95 + 175.0).clamp(200.0, 360.0);
         let bystander_bonus = (total_here as f32).min(55.0) * 0.65;
         let base = if fire_wsum >= 5.0 { 420.0 } else { 290.0 };
         let score = base
@@ -372,7 +372,7 @@ fn battle_candidates(
             kind: ShotKind::Combat,
             pos: center,
             dist,
-            pitch: 0.90,
+            pitch: 0.72,
             dwell: if fire_wsum >= 25.0 || has_cmd {
                 12.5
             } else {
@@ -424,12 +424,12 @@ fn uplink_candidates(pb: &Playback, tracking: &Tracking) -> Vec<Candidate> {
         let dom = if near[0] >= near[1] { 0 } else { 1 };
         let squad_mid = unit_sum / total.max(1) as f32;
         let center = on_surface(upos * 0.55 + squad_mid * 0.45, 0.0);
-        let dist = (350.0 + (total as f32).sqrt() * 10.0).clamp(360.0, 480.0);
+        let dist = (220.0 + (total as f32).sqrt() * 8.0).clamp(225.0, 325.0);
         out.push(Candidate {
             kind: ShotKind::Uplink(idx),
             pos: center,
             dist,
-            pitch: 0.90,
+            pitch: 0.74,
             dwell: if contested { 10.0 } else { 7.0 },
             team: Some(dom),
             score,
@@ -491,7 +491,7 @@ fn base_candidate(pb: &Playback, tracking: &Tracking, team: usize) -> Option<Can
     } else {
         on_surface(home, 0.0)
     };
-    let dist = (380.0 + structs_near as f32 * 1.4).clamp(390.0, 490.0);
+    let dist = (225.0 + structs_near as f32 * 1.1).clamp(235.0, 315.0);
     let activity = active_facs as f32 * 10.0 + t2_facs as f32 * 18.0 + structs_near as f32 * 0.8;
     let score = if world.in_grace() {
         125.0 + activity
@@ -502,7 +502,7 @@ fn base_candidate(pb: &Playback, tracking: &Tracking, team: usize) -> Option<Can
         kind: ShotKind::TeamBase(team),
         pos: center,
         dist,
-        pitch: 0.90,
+        pitch: 0.74,
         dwell: if world.in_grace() { 7.5 } else { 7.0 },
         team: Some(team),
         score,
@@ -557,7 +557,7 @@ fn army_candidate(pb: &Playback, tracking: &Tracking, team: usize) -> Option<Can
         }
     }
     let (pos, count, score) = best?;
-    let dist = (360.0 + (count as f32).sqrt() * 11.0).clamp(370.0, 480.0);
+    let dist = (225.0 + (count as f32).sqrt() * 9.0).clamp(235.0, 325.0);
     Some(Candidate {
         kind: ShotKind::TeamArmy(team),
         pos,

@@ -685,8 +685,8 @@ fn setup(
     commands.insert_resource(CameraRig {
         focus: on_surface(home, 0.0),
         forward: Vec3::NEG_Z,
-        pitch: 0.90,
-        distance: start_distance.0.unwrap_or(420.0),
+        pitch: 0.74,
+        distance: start_distance.0.unwrap_or(260.0),
         director: director.0,
         right: Vec3::X,
     });
@@ -747,16 +747,16 @@ fn setup(
                 constant_object_thickness: 0.45,
             },
             Tonemapping::TonyMcMapface,
-            // Crisp, selective bloom: only hot emissives, beams and fireballs
-            // glow — keeps daylight terrain and explosions free of milky haze.
+            // Crisp, selective HDR bloom so glowing plasma cores, visors, lasers,
+            // thruster plumes, and explosions radiate cleanly without milky haze.
             Bloom {
-                intensity: 0.16,
-                low_frequency_boost: 0.35,
+                intensity: 0.24,
+                low_frequency_boost: 0.45,
                 low_frequency_boost_curvature: 0.85,
                 high_pass_frequency: 1.0,
                 prefilter: BloomPrefilter {
-                    threshold: 1.15,
-                    threshold_softness: 0.35,
+                    threshold: 1.02,
+                    threshold_softness: 0.32,
                 },
                 ..Bloom::NATURAL
             },

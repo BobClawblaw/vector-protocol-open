@@ -62,7 +62,8 @@ fn byte(x: f32) -> u8 {
     (x.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
-/// Generate a pair of seamless tileable diffuse + tangent-space normal maps.
+/// Generate a pair of seamless 512x512 tileable diffuse + tangent-space normal maps
+/// using multi-octave FBM, ridged rock strata, and organic micro-detail.
 fn gen_terrain_pair(
     dir: &Path,
     name: &str,
@@ -71,20 +72,31 @@ fn gen_terrain_pair(
     salt: u32,
     bump: f32,
 ) -> Result<(), String> {
-    let sz = 256u32;
+    let sz = 512u32;
     let mut heights = vec![0.0f32; (sz * sz) as usize];
     let mut diff = vec![0u8; (sz * sz * 4) as usize];
+    // Subtle warm/cool third accent tone for natural ecological depth
+    let c_accent = [
+        (c0[0] * 0.6 + c1[0] * 0.4 + 0.04).min(1.0),
+        (c0[1] * 0.55 + c1[1] * 0.45 + 0.02).min(1.0),
+        (c0[2] * 0.7 + c1[2] * 0.3).min(1.0),
+    ];
     for y in 0..sz {
         let v = y as f32 / sz as f32;
         for x in 0..sz {
             let u = x as f32 / sz as f32;
-            let h = tile_fbm(u, v, 6, 4, salt);
-            let detail = tile_fbm(u, v, 24, 2, salt + 901);
-            let t = (h * 0.72 + detail * 0.28).clamp(0.0, 1.0);
+            let macro_h = tile_fbm(u, v, 5, 4, salt);
+            let ridge = 1.0 - (tile_fbm(u, v, 10, 3, salt + 311) * 2.0 - 1.0).abs();
+            let micro = tile_fbm(u, v, 32, 3, salt + 901);
+            let patch = tile_fbm(u, v, 8, 2, salt + 1777);
+            let t = (macro_h * 0.50 + ridge * 0.24 + micro * 0.26).clamp(0.0, 1.0);
             heights[(y * sz + x) as usize] = t;
             let i = ((y * sz + x) * 4) as usize;
+            let w_acc = ((patch - 0.52) * 2.2).clamp(0.0, 0.38);
             for k in 0..3 {
-                diff[i + k] = byte(c0[k] + (c1[k] - c0[k]) * t);
+                let base = c0[k] + (c1[k] - c0[k]) * t;
+                let col = base * (1.0 - w_acc) + c_accent[k] * w_acc;
+                diff[i + k] = byte(col);
             }
             diff[i + 3] = 255;
         }
@@ -93,10 +105,11 @@ fn gen_terrain_pair(
     let at = |ix: i32, iy: i32| {
         heights[(iy.rem_euclid(sz as i32) as u32 * sz + ix.rem_euclid(sz as i32) as u32) as usize]
     };
+    let b_str = bump * 1.65;
     for y in 0..sz as i32 {
         for x in 0..sz as i32 {
-            let dx = (at(x + 1, y) - at(x - 1, y)) * bump;
-            let dy = (at(x, y + 1) - at(x, y - 1)) * bump;
+            let dx = (at(x + 1, y) - at(x - 1, y)) * b_str;
+            let dy = (at(x, y + 1) - at(x, y - 1)) * b_str;
             let len = (dx * dx + dy * dy + 1.0).sqrt();
             let i = ((y as u32 * sz + x as u32) * 4) as usize;
             norm[i] = byte((-dx / len) * 0.5 + 0.5);
@@ -112,7 +125,7 @@ fn gen_terrain_pair(
 
 fn gen_skybox(out_dir: &Path) -> Result<(), String> {
     let dir = out_dir.join("textures/terrain/sky");
-    let sz = 256u32;
+    let sz = 512u32;
     for (fi, face) in ["px", "nx", "py", "ny", "pz", "nz"].iter().enumerate() {
         let mut px = vec![0u8; (sz * sz * 4) as usize];
         let salt = 4100 + fi as u32 * 97;
@@ -122,15 +135,17 @@ fn gen_skybox(out_dir: &Path) -> Result<(), String> {
                 let u = x as f32 / sz as f32;
                 let neb = tile_fbm(u, v, 3, 4, salt);
                 let neb2 = tile_fbm(u, v, 5, 3, salt + 31);
-                let mut r = 0.015 + 0.045 * neb.powf(2.2);
-                let mut g = 0.022 + 0.065 * (neb * neb2).powf(1.6);
-                let mut b = 0.045 + 0.120 * neb2.powf(1.8);
+                let band = (-(v - 0.5).powi(2) * 9.0).exp() * neb;
+                let mut r = 0.010 + 0.055 * neb.powf(2.4) + 0.045 * band;
+                let mut g = 0.016 + 0.068 * (neb * neb2).powf(1.8) + 0.030 * band;
+                let mut b = 0.036 + 0.135 * neb2.powf(1.9) + 0.070 * band;
                 let star = hash2(x as i32, y as i32, salt + 500);
-                if star > 0.9965 {
-                    let br = ((star - 0.9965) / 0.0035).powf(0.6);
-                    r += br * 0.95;
-                    g += br * 0.98;
-                    b += br * 1.0;
+                if star > 0.9984 {
+                    let br = ((star - 0.9984) / 0.0016).powf(0.55);
+                    let tint = hash2(x as i32, y as i32, salt + 811);
+                    r += br * (0.85 + 0.15 * tint);
+                    g += br * 0.94;
+                    b += br * (1.0 - 0.15 * tint);
                 }
                 let i = ((y * sz + x) * 4) as usize;
                 px[i] = byte(r);
