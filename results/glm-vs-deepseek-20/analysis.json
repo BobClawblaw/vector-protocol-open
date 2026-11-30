@@ -1,0 +1,2040 @@
+{
+  "n_games": 20,
+  "seeds": [
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    207,
+    208,
+    209,
+    210
+  ],
+  "models": {
+    "glm": "GLM-5.3-Flash-EXL3",
+    "deepseek": "DeepSeek-V4.1-Flash-1017"
+  },
+  "pooled": {
+    "wins": {
+      "glm": 10,
+      "deepseek": 10,
+      "draw": 0
+    },
+    "score_glm": 10.0,
+    "score_deepseek": 10.0,
+    "wilson_95_glm": [
+      0.2993,
+      0.7007
+    ],
+    "wilson_95_deepseek": [
+      0.2993,
+      0.7007
+    ],
+    "binomial_p": 1.0
+  },
+  "paired": {
+    "glm_sweeps": 3,
+    "splits": 4,
+    "deepseek_sweeps": 3,
+    "sign_test_p": 1.0,
+    "delta_ci_95_glm_minus_ds": [
+      -1.0,
+      1.0
+    ]
+  },
+  "elo": {
+    "glm": {
+      "rating": 1500.0,
+      "ci95": [
+        1430.3,
+        1569.7
+      ]
+    },
+    "deepseek": {
+      "rating": 1500.0,
+      "ci95": [
+        1430.3,
+        1569.7
+      ]
+    }
+  },
+  "seat_symmetry": {
+    "seat0_cyan_wins": 6,
+    "seat1_amber_wins": 14,
+    "draws": 0,
+    "binomial_p": 0.1153
+  },
+  "win_reasons": {
+    "commander": 17,
+    "domination": 3
+  },
+  "top4": [
+    "seed204_b_deepseek_vs_glm",
+    "seed207_b_deepseek_vs_glm",
+    "seed202_b_deepseek_vs_glm",
+    "seed201_a_glm_vs_deepseek"
+  ],
+  "matches": [
+    {
+      "tag": "seed201_a_glm_vs_deepseek",
+      "seed": 201,
+      "planet": "tropical",
+      "p0": "glm",
+      "p1": "deepseek",
+      "winner_seat": 0,
+      "winner": "glm",
+      "win_reason": "commander",
+      "game_s": 711.0,
+      "ticks": 14221,
+      "windows": 72,
+      "checksum": "0548fb02f8dab10d",
+      "wall_s": 1111.555694791,
+      "built": [
+        244,
+        289
+      ],
+      "lost": [
+        202,
+        307
+      ],
+      "destr": [
+        65875,
+        30475
+      ],
+      "first_fac": [
+        80.0,
+        86.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        1
+      ],
+      "peak_m": [
+        179.0,
+        197.0
+      ],
+      "uplinks": [
+        6,
+        5
+      ],
+      "stats": [
+        {
+          "decisions": 72,
+          "commands": 386,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 12851.6,
+          "prompt_tokens": 749886,
+          "comp_tokens": 15905
+        },
+        {
+          "decisions": 72,
+          "commands": 927,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14237.0,
+          "prompt_tokens": 742986,
+          "comp_tokens": 27865
+        }
+      ],
+      "cmds": [
+        {
+          "build": 33,
+          "resume": 112,
+          "train": 38,
+          "rally": 16,
+          "move_group": 93,
+          "repeat": 1,
+          "move": 77,
+          "reclaim": 9,
+          "set_stance": 2,
+          "repair": 2,
+          "guard": 1,
+          "patrol": 1
+        },
+        {
+          "build": 109,
+          "guard": 13,
+          "train": 223,
+          "rally": 91,
+          "resume": 306,
+          "move_group": 67,
+          "set_stance": 23,
+          "move": 89,
+          "repair": 1,
+          "reclaim": 5
+        }
+      ],
+      "excitement": 104.03,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed201_a_glm_vs_deepseek.vpr"
+    },
+    {
+      "tag": "seed201_b_deepseek_vs_glm",
+      "seed": 201,
+      "planet": "tropical",
+      "p0": "deepseek",
+      "p1": "glm",
+      "winner_seat": 1,
+      "winner": "glm",
+      "win_reason": "commander",
+      "game_s": 248.6,
+      "ticks": 4972,
+      "windows": 25,
+      "checksum": "8f1b7939b3ebaa51",
+      "wall_s": 390.996127292,
+      "built": [
+        55,
+        68
+      ],
+      "lost": [
+        22,
+        34
+      ],
+      "destr": [
+        485,
+        16000
+      ],
+      "first_fac": [
+        108.0,
+        60.0
+      ],
+      "first_t2_s": [
+        0.0,
+        20.0
+      ],
+      "t2_factories": [
+        2,
+        6
+      ],
+      "peak_m": [
+        135.5,
+        167.0
+      ],
+      "uplinks": [
+        3,
+        3
+      ],
+      "stats": [
+        {
+          "decisions": 25,
+          "commands": 370,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14499.9,
+          "prompt_tokens": 247125,
+          "comp_tokens": 9678
+        },
+        {
+          "decisions": 25,
+          "commands": 172,
+          "rejected": 4,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14096.5,
+          "prompt_tokens": 221780,
+          "comp_tokens": 7026
+        }
+      ],
+      "cmds": [
+        {
+          "build": 38,
+          "train": 49,
+          "rally": 39,
+          "resume": 195,
+          "move_group": 26,
+          "set_stance": 2,
+          "move": 16,
+          "guard": 5
+        },
+        {
+          "build": 30,
+          "train": 29,
+          "guard": 1,
+          "rally": 5,
+          "move_group": 21,
+          "resume": 50,
+          "patrol": 1,
+          "move": 23,
+          "attack": 7,
+          "set_stance": 1,
+          "repair": 4
+        }
+      ],
+      "excitement": 49.84,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed201_b_deepseek_vs_glm.vpr"
+    },
+    {
+      "tag": "seed202_a_glm_vs_deepseek",
+      "seed": 202,
+      "planet": "moon",
+      "p0": "glm",
+      "p1": "deepseek",
+      "winner_seat": 0,
+      "winner": "glm",
+      "win_reason": "commander",
+      "game_s": 411.1,
+      "ticks": 8221,
+      "windows": 42,
+      "checksum": "54a57038cfcef7e2",
+      "wall_s": 683.813363667,
+      "built": [
+        127,
+        169
+      ],
+      "lost": [
+        98,
+        182
+      ],
+      "destr": [
+        45420,
+        20420
+      ],
+      "first_fac": [
+        54.0,
+        81.0
+      ],
+      "first_t2_s": [
+        10.0,
+        0.0
+      ],
+      "t2_factories": [
+        1,
+        2
+      ],
+      "peak_m": [
+        246.5,
+        144.5
+      ],
+      "uplinks": [
+        6,
+        5
+      ],
+      "stats": [
+        {
+          "decisions": 42,
+          "commands": 268,
+          "rejected": 3,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14760.7,
+          "prompt_tokens": 413234,
+          "comp_tokens": 12148
+        },
+        {
+          "decisions": 42,
+          "commands": 600,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14490.0,
+          "prompt_tokens": 421251,
+          "comp_tokens": 16334
+        }
+      ],
+      "cmds": [
+        {
+          "build": 42,
+          "train": 38,
+          "rally": 13,
+          "patrol": 1,
+          "move": 58,
+          "resume": 40,
+          "move_group": 45,
+          "guard": 4,
+          "set_stance": 4,
+          "reclaim": 21,
+          "repair": 2
+        },
+        {
+          "build": 69,
+          "train": 95,
+          "rally": 49,
+          "resume": 252,
+          "move_group": 54,
+          "repeat": 7,
+          "move": 37,
+          "set_stance": 13,
+          "guard": 3,
+          "reclaim": 20,
+          "patrol": 1
+        }
+      ],
+      "excitement": 89.0,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed202_a_glm_vs_deepseek.vpr"
+    },
+    {
+      "tag": "seed202_b_deepseek_vs_glm",
+      "seed": 202,
+      "planet": "moon",
+      "p0": "deepseek",
+      "p1": "glm",
+      "winner_seat": 1,
+      "winner": "glm",
+      "win_reason": "commander",
+      "game_s": 760.3,
+      "ticks": 15206,
+      "windows": 77,
+      "checksum": "9add5bcc1d42d658",
+      "wall_s": 1300.381356292,
+      "built": [
+        257,
+        217
+      ],
+      "lost": [
+        268,
+        194
+      ],
+      "destr": [
+        29270,
+        71975
+      ],
+      "first_fac": [
+        67.0,
+        62.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        2
+      ],
+      "peak_m": [
+        198.5,
+        219.5
+      ],
+      "uplinks": [
+        5,
+        7
+      ],
+      "stats": [
+        {
+          "decisions": 77,
+          "commands": 1234,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 15458.6,
+          "prompt_tokens": 813346,
+          "comp_tokens": 32097
+        },
+        {
+          "decisions": 77,
+          "commands": 485,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 13965.9,
+          "prompt_tokens": 824601,
+          "comp_tokens": 19288
+        }
+      ],
+      "cmds": [
+        {
+          "build": 54,
+          "resume": 573,
+          "train": 220,
+          "move_group": 86,
+          "rally": 83,
+          "repeat": 30,
+          "set_stance": 23,
+          "move": 122,
+          "guard": 26,
+          "reclaim": 17
+        },
+        {
+          "build": 58,
+          "train": 67,
+          "move_group": 100,
+          "resume": 134,
+          "rally": 14,
+          "move": 86,
+          "set_stance": 3,
+          "guard": 3,
+          "attack": 3,
+          "reclaim": 7,
+          "patrol": 2,
+          "cancel": 1,
+          "repair": 6
+        }
+      ],
+      "excitement": 105.49,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed202_b_deepseek_vs_glm.vpr"
+    },
+    {
+      "tag": "seed203_a_glm_vs_deepseek",
+      "seed": 203,
+      "planet": "ice_boss",
+      "p0": "glm",
+      "p1": "deepseek",
+      "winner_seat": 1,
+      "winner": "deepseek",
+      "win_reason": "commander",
+      "game_s": 502.9,
+      "ticks": 10058,
+      "windows": 51,
+      "checksum": "f3cd1771d3a813a3",
+      "wall_s": 898.513494083,
+      "built": [
+        109,
+        126
+      ],
+      "lost": [
+        159,
+        97
+      ],
+      "destr": [
+        11375,
+        49510
+      ],
+      "first_fac": [
+        63.0,
+        81.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        1,
+        2
+      ],
+      "peak_m": [
+        131.0,
+        350.0
+      ],
+      "uplinks": [
+        1,
+        5
+      ],
+      "stats": [
+        {
+          "decisions": 51,
+          "commands": 327,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 13251.5,
+          "prompt_tokens": 464845,
+          "comp_tokens": 14588
+        },
+        {
+          "decisions": 51,
+          "commands": 820,
+          "rejected": 3,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 16908.2,
+          "prompt_tokens": 602570,
+          "comp_tokens": 22949
+        }
+      ],
+      "cmds": [
+        {
+          "build": 54,
+          "resume": 58,
+          "train": 42,
+          "move_group": 40,
+          "rally": 15,
+          "guard": 2,
+          "reclaim": 40,
+          "move": 54,
+          "stop": 1,
+          "set_stance": 2,
+          "attack": 12,
+          "patrol": 6
+        },
+        {
+          "build": 111,
+          "train": 101,
+          "resume": 319,
+          "rally": 35,
+          "move_group": 45,
+          "guard": 58,
+          "move": 136,
+          "set_stance": 8,
+          "repair": 3,
+          "repeat": 4
+        }
+      ],
+      "excitement": 81.31,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed203_a_glm_vs_deepseek.vpr"
+    },
+    {
+      "tag": "seed203_b_deepseek_vs_glm",
+      "seed": 203,
+      "planet": "ice_boss",
+      "p0": "deepseek",
+      "p1": "glm",
+      "winner_seat": 1,
+      "winner": "glm",
+      "win_reason": "commander",
+      "game_s": 547.1,
+      "ticks": 10942,
+      "windows": 55,
+      "checksum": "72bf1e0a31c20898",
+      "wall_s": 942.494258625,
+      "built": [
+        232,
+        131
+      ],
+      "lost": [
+        253,
+        124
+      ],
+      "destr": [
+        17350,
+        45770
+      ],
+      "first_fac": [
+        92.0,
+        62.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        1
+      ],
+      "peak_m": [
+        146.0,
+        218.0
+      ],
+      "uplinks": [
+        2,
+        5
+      ],
+      "stats": [
+        {
+          "decisions": 55,
+          "commands": 672,
+          "rejected": 6,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14133.1,
+          "prompt_tokens": 567312,
+          "comp_tokens": 20064
+        },
+        {
+          "decisions": 55,
+          "commands": 423,
+          "rejected": 8,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 15892.6,
+          "prompt_tokens": 561311,
+          "comp_tokens": 15955
+        }
+      ],
+      "cmds": [
+        {
+          "build": 104,
+          "resume": 188,
+          "train": 107,
+          "rally": 46,
+          "move_group": 70,
+          "cancel": 32,
+          "move": 53,
+          "reclaim": 38,
+          "set_stance": 17,
+          "repeat": 17
+        },
+        {
+          "build": 100,
+          "train": 43,
+          "resume": 112,
+          "rally": 28,
+          "move_group": 56,
+          "move": 48,
+          "cancel": 3,
+          "patrol": 8,
+          "guard": 3,
+          "set_stance": 2,
+          "reclaim": 19
+        }
+      ],
+      "excitement": 86.93,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed203_b_deepseek_vs_glm.vpr"
+    },
+    {
+      "tag": "seed204_a_glm_vs_deepseek",
+      "seed": 204,
+      "planet": "earth",
+      "p0": "glm",
+      "p1": "deepseek",
+      "winner_seat": 1,
+      "winner": "deepseek",
+      "win_reason": "commander",
+      "game_s": 324.8,
+      "ticks": 6495,
+      "windows": 33,
+      "checksum": "3d75b550c7169a77",
+      "wall_s": 553.543142,
+      "built": [
+        134,
+        134
+      ],
+      "lost": [
+        129,
+        98
+      ],
+      "destr": [
+        13420,
+        25300
+      ],
+      "first_fac": [
+        126.0,
+        61.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        1,
+        3
+      ],
+      "peak_m": [
+        213.5,
+        143.0
+      ],
+      "uplinks": [
+        2,
+        4
+      ],
+      "stats": [
+        {
+          "decisions": 33,
+          "commands": 310,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14087.8,
+          "prompt_tokens": 312798,
+          "comp_tokens": 9847
+        },
+        {
+          "decisions": 33,
+          "commands": 582,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 15042.2,
+          "prompt_tokens": 350649,
+          "comp_tokens": 14798
+        }
+      ],
+      "cmds": [
+        {
+          "build": 46,
+          "resume": 120,
+          "train": 31,
+          "move": 39,
+          "move_group": 28,
+          "rally": 6,
+          "attack": 8,
+          "reclaim": 26,
+          "repair": 6
+        },
+        {
+          "build": 73,
+          "resume": 305,
+          "train": 79,
+          "rally": 24,
+          "move_group": 37,
+          "move": 43,
+          "reclaim": 10,
+          "set_stance": 11
+        }
+      ],
+      "excitement": 76.19,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed204_a_glm_vs_deepseek.vpr"
+    },
+    {
+      "tag": "seed204_b_deepseek_vs_glm",
+      "seed": 204,
+      "planet": "earth",
+      "p0": "deepseek",
+      "p1": "glm",
+      "winner_seat": 1,
+      "winner": "glm",
+      "win_reason": "commander",
+      "game_s": 677.6,
+      "ticks": 13552,
+      "windows": 68,
+      "checksum": "75bb3ad0ed9d2267",
+      "wall_s": 1158.459295166,
+      "built": [
+        281,
+        279
+      ],
+      "lost": [
+        345,
+        239
+      ],
+      "destr": [
+        36325,
+        74820
+      ],
+      "first_fac": [
+        54.0,
+        74.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        3
+      ],
+      "peak_m": [
+        312.5,
+        194.0
+      ],
+      "uplinks": [
+        7,
+        7
+      ],
+      "stats": [
+        {
+          "decisions": 68,
+          "commands": 963,
+          "rejected": 10,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 16110.9,
+          "prompt_tokens": 803079,
+          "comp_tokens": 28788
+        },
+        {
+          "decisions": 68,
+          "commands": 454,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 12657.0,
+          "prompt_tokens": 684686,
+          "comp_tokens": 18700
+        }
+      ],
+      "cmds": [
+        {
+          "build": 143,
+          "resume": 311,
+          "train": 195,
+          "move_group": 75,
+          "rally": 80,
+          "move": 103,
+          "guard": 7,
+          "set_stance": 27,
+          "repeat": 8,
+          "reclaim": 7,
+          "attack": 5,
+          "transfer": 2
+        },
+        {
+          "build": 39,
+          "train": 47,
+          "move_group": 67,
+          "resume": 74,
+          "move": 110,
+          "patrol": 10,
+          "rally": 9,
+          "reclaim": 20,
+          "attack": 48,
+          "stop": 1,
+          "set_stance": 5,
+          "repair": 20,
+          "guard": 3
+        }
+      ],
+      "excitement": 113.01,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed204_b_deepseek_vs_glm.vpr"
+    },
+    {
+      "tag": "seed205_a_glm_vs_deepseek",
+      "seed": 205,
+      "planet": "desert",
+      "p0": "glm",
+      "p1": "deepseek",
+      "winner_seat": 1,
+      "winner": "deepseek",
+      "win_reason": "commander",
+      "game_s": 526.9,
+      "ticks": 10538,
+      "windows": 53,
+      "checksum": "0c6af346799a8154",
+      "wall_s": 933.413991458,
+      "built": [
+        227,
+        152
+      ],
+      "lost": [
+        264,
+        120
+      ],
+      "destr": [
+        18675,
+        53040
+      ],
+      "first_fac": [
+        97.0,
+        83.0
+      ],
+      "first_t2_s": [
+        30.0,
+        0.0
+      ],
+      "t2_factories": [
+        1,
+        2
+      ],
+      "peak_m": [
+        219.5,
+        245.0
+      ],
+      "uplinks": [
+        5,
+        8
+      ],
+      "stats": [
+        {
+          "decisions": 53,
+          "commands": 396,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 11341.3,
+          "prompt_tokens": 480418,
+          "comp_tokens": 14425
+        },
+        {
+          "decisions": 53,
+          "commands": 802,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 17348.5,
+          "prompt_tokens": 603413,
+          "comp_tokens": 22953
+        }
+      ],
+      "cmds": [
+        {
+          "build": 68,
+          "train": 54,
+          "guard": 2,
+          "rally": 24,
+          "move_group": 53,
+          "set_stance": 3,
+          "resume": 87,
+          "move": 62,
+          "patrol": 1,
+          "reclaim": 36,
+          "repair": 1,
+          "attack": 3
+        },
+        {
+          "build": 82,
+          "resume": 308,
+          "train": 147,
+          "rally": 29,
+          "move_group": 60,
+          "set_stance": 19,
+          "move": 122,
+          "repair": 1,
+          "guard": 34
+        }
+      ],
+      "excitement": 97.14,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed205_a_glm_vs_deepseek.vpr"
+    },
+    {
+      "tag": "seed205_b_deepseek_vs_glm",
+      "seed": 205,
+      "planet": "desert",
+      "p0": "deepseek",
+      "p1": "glm",
+      "winner_seat": 0,
+      "winner": "deepseek",
+      "win_reason": "commander",
+      "game_s": 476.3,
+      "ticks": 9526,
+      "windows": 48,
+      "checksum": "fb52c22adcba5a08",
+      "wall_s": 828.19844225,
+      "built": [
+        134,
+        220
+      ],
+      "lost": [
+        105,
+        225
+      ],
+      "destr": [
+        41730,
+        21590
+      ],
+      "first_fac": [
+        67.0,
+        65.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        1
+      ],
+      "peak_m": [
+        261.5,
+        137.0
+      ],
+      "uplinks": [
+        7,
+        5
+      ],
+      "stats": [
+        {
+          "decisions": 48,
+          "commands": 736,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 15050.9,
+          "prompt_tokens": 477885,
+          "comp_tokens": 19136
+        },
+        {
+          "decisions": 48,
+          "commands": 265,
+          "rejected": 4,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 13224.4,
+          "prompt_tokens": 432508,
+          "comp_tokens": 13197
+        }
+      ],
+      "cmds": [
+        {
+          "build": 53,
+          "resume": 401,
+          "train": 107,
+          "rally": 32,
+          "move_group": 43,
+          "move": 70,
+          "repeat": 7,
+          "set_stance": 13,
+          "guard": 3,
+          "repair": 6,
+          "attack": 1
+        },
+        {
+          "build": 30,
+          "train": 38,
+          "rally": 24,
+          "resume": 50,
+          "move_group": 63,
+          "patrol": 2,
+          "guard": 1,
+          "move": 32,
+          "set_stance": 2,
+          "reclaim": 2,
+          "attack": 17,
+          "repair": 2
+        }
+      ],
+      "excitement": 91.31,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed205_b_deepseek_vs_glm.vpr"
+    },
+    {
+      "tag": "seed206_a_glm_vs_deepseek",
+      "seed": 206,
+      "planet": "lava",
+      "p0": "glm",
+      "p1": "deepseek",
+      "winner_seat": 1,
+      "winner": "deepseek",
+      "win_reason": "domination",
+      "game_s": 637.6,
+      "ticks": 12752,
+      "windows": 64,
+      "checksum": "709490256eed3a02",
+      "wall_s": 984.099484875,
+      "built": [
+        321,
+        180
+      ],
+      "lost": [
+        337,
+        151
+      ],
+      "destr": [
+        26470,
+        51030
+      ],
+      "first_fac": [
+        57.0,
+        91.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        4
+      ],
+      "peak_m": [
+        152.0,
+        171.5
+      ],
+      "uplinks": [
+        3,
+        4
+      ],
+      "stats": [
+        {
+          "decisions": 64,
+          "commands": 452,
+          "rejected": 4,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 12377.6,
+          "prompt_tokens": 645839,
+          "comp_tokens": 16397
+        },
+        {
+          "decisions": 64,
+          "commands": 753,
+          "rejected": 10,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14885.2,
+          "prompt_tokens": 685662,
+          "comp_tokens": 23806
+        }
+      ],
+      "cmds": [
+        {
+          "build": 50,
+          "resume": 105,
+          "train": 43,
+          "rally": 23,
+          "move_group": 77,
+          "move": 67,
+          "guard": 9,
+          "patrol": 4,
+          "reclaim": 67,
+          "set_stance": 2,
+          "repair": 1
+        },
+        {
+          "build": 67,
+          "train": 138,
+          "rally": 42,
+          "guard": 10,
+          "move_group": 76,
+          "resume": 296,
+          "move": 105,
+          "set_stance": 19
+        }
+      ],
+      "excitement": 80.39,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed206_a_glm_vs_deepseek.vpr"
+    },
+    {
+      "tag": "seed206_b_deepseek_vs_glm",
+      "seed": 206,
+      "planet": "lava",
+      "p0": "deepseek",
+      "p1": "glm",
+      "winner_seat": 1,
+      "winner": "glm",
+      "win_reason": "commander",
+      "game_s": 393.5,
+      "ticks": 7870,
+      "windows": 40,
+      "checksum": "2f9d942abf9ae6e9",
+      "wall_s": 650.801058542,
+      "built": [
+        150,
+        161
+      ],
+      "lost": [
+        182,
+        137
+      ],
+      "destr": [
+        15325,
+        44920
+      ],
+      "first_fac": [
+        85.0,
+        73.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        2
+      ],
+      "peak_m": [
+        188.0,
+        173.0
+      ],
+      "uplinks": [
+        4,
+        3
+      ],
+      "stats": [
+        {
+          "decisions": 40,
+          "commands": 488,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14571.6,
+          "prompt_tokens": 407524,
+          "comp_tokens": 14793
+        },
+        {
+          "decisions": 40,
+          "commands": 328,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14569.2,
+          "prompt_tokens": 377641,
+          "comp_tokens": 11956
+        }
+      ],
+      "cmds": [
+        {
+          "build": 72,
+          "train": 99,
+          "rally": 44,
+          "resume": 155,
+          "move_group": 41,
+          "move": 46,
+          "guard": 17,
+          "set_stance": 13,
+          "patrol": 1
+        },
+        {
+          "build": 47,
+          "resume": 103,
+          "train": 63,
+          "rally": 15,
+          "move_group": 43,
+          "guard": 1,
+          "move": 44,
+          "set_stance": 1,
+          "reclaim": 10,
+          "attack": 1
+        }
+      ],
+      "excitement": 79.2,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed206_b_deepseek_vs_glm.vpr"
+    },
+    {
+      "tag": "seed207_a_glm_vs_deepseek",
+      "seed": 207,
+      "planet": "tropical",
+      "p0": "glm",
+      "p1": "deepseek",
+      "winner_seat": 1,
+      "winner": "deepseek",
+      "win_reason": "commander",
+      "game_s": 481.1,
+      "ticks": 9623,
+      "windows": 49,
+      "checksum": "d113c57204cc2796",
+      "wall_s": 727.894889417,
+      "built": [
+        130,
+        127
+      ],
+      "lost": [
+        183,
+        86
+      ],
+      "destr": [
+        9345,
+        58505
+      ],
+      "first_fac": [
+        55.0,
+        67.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        2
+      ],
+      "peak_m": [
+        168.5,
+        305.0
+      ],
+      "uplinks": [
+        2,
+        5
+      ],
+      "stats": [
+        {
+          "decisions": 49,
+          "commands": 277,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10601.5,
+          "prompt_tokens": 428820,
+          "comp_tokens": 11145
+        },
+        {
+          "decisions": 49,
+          "commands": 666,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 13848.1,
+          "prompt_tokens": 564229,
+          "comp_tokens": 19582
+        }
+      ],
+      "cmds": [
+        {
+          "build": 52,
+          "resume": 90,
+          "train": 48,
+          "rally": 10,
+          "move_group": 41,
+          "move": 26,
+          "reclaim": 5,
+          "repair": 1,
+          "set_stance": 2
+        },
+        {
+          "build": 81,
+          "resume": 300,
+          "train": 128,
+          "move_group": 53,
+          "rally": 23,
+          "move": 71,
+          "set_stance": 7,
+          "guard": 3
+        }
+      ],
+      "excitement": 83.02,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed207_a_glm_vs_deepseek.vpr"
+    },
+    {
+      "tag": "seed207_b_deepseek_vs_glm",
+      "seed": 207,
+      "planet": "tropical",
+      "p0": "deepseek",
+      "p1": "glm",
+      "winner_seat": 0,
+      "winner": "deepseek",
+      "win_reason": "domination",
+      "game_s": 775.4,
+      "ticks": 15507,
+      "windows": 78,
+      "checksum": "093cb05678f94e58",
+      "wall_s": 1457.210978125,
+      "built": [
+        253,
+        262
+      ],
+      "lost": [
+        310,
+        287
+      ],
+      "destr": [
+        56180,
+        65930
+      ],
+      "first_fac": [
+        69.0,
+        62.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        2
+      ],
+      "peak_m": [
+        297.5,
+        212.0
+      ],
+      "uplinks": [
+        6,
+        5
+      ],
+      "stats": [
+        {
+          "decisions": 78,
+          "commands": 1149,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14921.0,
+          "prompt_tokens": 887108,
+          "comp_tokens": 33387
+        },
+        {
+          "decisions": 78,
+          "commands": 453,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 15195.7,
+          "prompt_tokens": 729385,
+          "comp_tokens": 26751
+        }
+      ],
+      "cmds": [
+        {
+          "build": 190,
+          "resume": 411,
+          "train": 198,
+          "move_group": 73,
+          "rally": 79,
+          "move": 135,
+          "guard": 14,
+          "repeat": 3,
+          "repair": 12,
+          "set_stance": 31,
+          "reclaim": 3
+        },
+        {
+          "build": 54,
+          "resume": 125,
+          "train": 51,
+          "rally": 30,
+          "move_group": 95,
+          "move": 67,
+          "patrol": 3,
+          "set_stance": 7,
+          "reclaim": 11,
+          "repair": 4,
+          "stop": 1,
+          "guard": 4
+        }
+      ],
+      "excitement": 106.74,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed207_b_deepseek_vs_glm.vpr"
+    },
+    {
+      "tag": "seed208_a_glm_vs_deepseek",
+      "seed": 208,
+      "planet": "moon",
+      "p0": "glm",
+      "p1": "deepseek",
+      "winner_seat": 1,
+      "winner": "deepseek",
+      "win_reason": "commander",
+      "game_s": 397.9,
+      "ticks": 7958,
+      "windows": 40,
+      "checksum": "7175f57ba45f04de",
+      "wall_s": 666.198245333,
+      "built": [
+        146,
+        121
+      ],
+      "lost": [
+        217,
+        82
+      ],
+      "destr": [
+        13075,
+        40770
+      ],
+      "first_fac": [
+        71.0,
+        72.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        1,
+        2
+      ],
+      "peak_m": [
+        176.0,
+        224.0
+      ],
+      "uplinks": [
+        2,
+        4
+      ],
+      "stats": [
+        {
+          "decisions": 40,
+          "commands": 369,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14438.9,
+          "prompt_tokens": 389658,
+          "comp_tokens": 11700
+        },
+        {
+          "decisions": 40,
+          "commands": 582,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14222.7,
+          "prompt_tokens": 410602,
+          "comp_tokens": 16862
+        }
+      ],
+      "cmds": [
+        {
+          "build": 87,
+          "resume": 124,
+          "train": 52,
+          "rally": 12,
+          "move_group": 40,
+          "patrol": 3,
+          "reclaim": 31,
+          "guard": 1,
+          "move": 16,
+          "attack": 3
+        },
+        {
+          "build": 91,
+          "resume": 214,
+          "train": 105,
+          "move_group": 35,
+          "set_stance": 9,
+          "cancel": 21,
+          "rally": 29,
+          "guard": 14,
+          "move": 64
+        }
+      ],
+      "excitement": 75.48,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed208_a_glm_vs_deepseek.vpr"
+    },
+    {
+      "tag": "seed208_b_deepseek_vs_glm",
+      "seed": 208,
+      "planet": "moon",
+      "p0": "deepseek",
+      "p1": "glm",
+      "winner_seat": 1,
+      "winner": "glm",
+      "win_reason": "commander",
+      "game_s": 422.7,
+      "ticks": 8454,
+      "windows": 43,
+      "checksum": "0ffab43b2b53235b",
+      "wall_s": 763.847043292,
+      "built": [
+        96,
+        125
+      ],
+      "lost": [
+        167,
+        99
+      ],
+      "destr": [
+        10400,
+        44685
+      ],
+      "first_fac": [
+        66.0,
+        100.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        2
+      ],
+      "peak_m": [
+        152.0,
+        210.5
+      ],
+      "uplinks": [
+        4,
+        6
+      ],
+      "stats": [
+        {
+          "decisions": 43,
+          "commands": 537,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 13016.0,
+          "prompt_tokens": 395993,
+          "comp_tokens": 16065
+        },
+        {
+          "decisions": 43,
+          "commands": 360,
+          "rejected": 0,
+          "invalid": 1,
+          "timeouts": 0,
+          "avg_ms": 19124.2,
+          "prompt_tokens": 472493,
+          "comp_tokens": 14823
+        }
+      ],
+      "cmds": [
+        {
+          "build": 97,
+          "resume": 180,
+          "train": 65,
+          "rally": 43,
+          "guard": 8,
+          "move_group": 39,
+          "move": 51,
+          "patrol": 2,
+          "set_stance": 15,
+          "repeat": 21,
+          "cancel": 2,
+          "reclaim": 14
+        },
+        {
+          "build": 60,
+          "train": 44,
+          "rally": 27,
+          "resume": 111,
+          "move_group": 55,
+          "move": 20,
+          "guard": 1,
+          "reclaim": 20,
+          "repeat": 1,
+          "repair": 11,
+          "cancel": 7,
+          "patrol": 2,
+          "set_stance": 1
+        }
+      ],
+      "excitement": 79.32,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed208_b_deepseek_vs_glm.vpr"
+    },
+    {
+      "tag": "seed209_a_glm_vs_deepseek",
+      "seed": 209,
+      "planet": "ice_boss",
+      "p0": "glm",
+      "p1": "deepseek",
+      "winner_seat": 0,
+      "winner": "glm",
+      "win_reason": "domination",
+      "game_s": 1088.2,
+      "ticks": 21764,
+      "windows": 109,
+      "checksum": "452a750024492abc",
+      "wall_s": 1641.03694825,
+      "built": [
+        183,
+        350
+      ],
+      "lost": [
+        139,
+        465
+      ],
+      "destr": [
+        115685,
+        21705
+      ],
+      "first_fac": [
+        90.0,
+        70.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        3,
+        2
+      ],
+      "peak_m": [
+        170.0,
+        161.0
+      ],
+      "uplinks": [
+        10,
+        7
+      ],
+      "stats": [
+        {
+          "decisions": 109,
+          "commands": 515,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 12348.5,
+          "prompt_tokens": 1129561,
+          "comp_tokens": 23764
+        },
+        {
+          "decisions": 109,
+          "commands": 1366,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 13771.8,
+          "prompt_tokens": 1070124,
+          "comp_tokens": 40409
+        }
+      ],
+      "cmds": [
+        {
+          "build": 60,
+          "train": 65,
+          "rally": 15,
+          "resume": 146,
+          "move_group": 131,
+          "move": 82,
+          "patrol": 3,
+          "reclaim": 4,
+          "set_stance": 5,
+          "guard": 2
+        },
+        {
+          "build": 182,
+          "train": 201,
+          "rally": 74,
+          "resume": 325,
+          "move_group": 99,
+          "move": 165,
+          "guard": 17,
+          "set_stance": 37,
+          "reclaim": 220,
+          "repeat": 46
+        }
+      ],
+      "excitement": 100.5,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed209_a_glm_vs_deepseek.vpr"
+    },
+    {
+      "tag": "seed209_b_deepseek_vs_glm",
+      "seed": 209,
+      "planet": "ice_boss",
+      "p0": "deepseek",
+      "p1": "glm",
+      "winner_seat": 1,
+      "winner": "glm",
+      "win_reason": "commander",
+      "game_s": 399.6,
+      "ticks": 7992,
+      "windows": 40,
+      "checksum": "b60b48866b161ce7",
+      "wall_s": 652.952764791,
+      "built": [
+        181,
+        131
+      ],
+      "lost": [
+        234,
+        109
+      ],
+      "destr": [
+        22005,
+        49740
+      ],
+      "first_fac": [
+        46.0,
+        56.0
+      ],
+      "first_t2_s": [
+        0.0,
+        10.0
+      ],
+      "t2_factories": [
+        3,
+        1
+      ],
+      "peak_m": [
+        242.0,
+        182.0
+      ],
+      "uplinks": [
+        3,
+        4
+      ],
+      "stats": [
+        {
+          "decisions": 40,
+          "commands": 539,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 14898.4,
+          "prompt_tokens": 421053,
+          "comp_tokens": 15697
+        },
+        {
+          "decisions": 40,
+          "commands": 259,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 13502.0,
+          "prompt_tokens": 391486,
+          "comp_tokens": 10586
+        }
+      ],
+      "cmds": [
+        {
+          "build": 112,
+          "resume": 219,
+          "train": 71,
+          "move_group": 40,
+          "rally": 31,
+          "move": 32,
+          "set_stance": 13,
+          "cancel": 3,
+          "guard": 3,
+          "reclaim": 13,
+          "repeat": 2
+        },
+        {
+          "build": 39,
+          "train": 36,
+          "move_group": 50,
+          "resume": 42,
+          "guard": 7,
+          "move": 45,
+          "patrol": 2,
+          "rally": 11,
+          "set_stance": 3,
+          "reclaim": 23
+        }
+      ],
+      "excitement": 84.92,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed209_b_deepseek_vs_glm.vpr"
+    },
+    {
+      "tag": "seed210_a_glm_vs_deepseek",
+      "seed": 210,
+      "planet": "earth",
+      "p0": "glm",
+      "p1": "deepseek",
+      "winner_seat": 1,
+      "winner": "deepseek",
+      "win_reason": "commander",
+      "game_s": 412.9,
+      "ticks": 8259,
+      "windows": 42,
+      "checksum": "b5bcada96d67cf38",
+      "wall_s": 678.757085708,
+      "built": [
+        110,
+        157
+      ],
+      "lost": [
+        114,
+        128
+      ],
+      "destr": [
+        16630,
+        26400
+      ],
+      "first_fac": [
+        92.0,
+        62.0
+      ],
+      "first_t2_s": [
+        10.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        2
+      ],
+      "peak_m": [
+        185.0,
+        290.0
+      ],
+      "uplinks": [
+        3,
+        7
+      ],
+      "stats": [
+        {
+          "decisions": 42,
+          "commands": 257,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 12590.5,
+          "prompt_tokens": 368146,
+          "comp_tokens": 11090
+        },
+        {
+          "decisions": 42,
+          "commands": 622,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 15563.3,
+          "prompt_tokens": 468570,
+          "comp_tokens": 16595
+        }
+      ],
+      "cmds": [
+        {
+          "build": 27,
+          "train": 30,
+          "guard": 6,
+          "rally": 15,
+          "resume": 69,
+          "move_group": 34,
+          "move": 34,
+          "reclaim": 42
+        },
+        {
+          "build": 62,
+          "resume": 294,
+          "train": 104,
+          "rally": 41,
+          "move_group": 51,
+          "set_stance": 6,
+          "move": 52,
+          "repeat": 7,
+          "guard": 4,
+          "attack": 1
+        }
+      ],
+      "excitement": 85.41,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed210_a_glm_vs_deepseek.vpr"
+    },
+    {
+      "tag": "seed210_b_deepseek_vs_glm",
+      "seed": 210,
+      "planet": "earth",
+      "p0": "deepseek",
+      "p1": "glm",
+      "winner_seat": 0,
+      "winner": "deepseek",
+      "win_reason": "commander",
+      "game_s": 665.7,
+      "ticks": 13314,
+      "windows": 67,
+      "checksum": "606cf64ae82f82b5",
+      "wall_s": 707.18239325,
+      "built": [
+        122,
+        332
+      ],
+      "lost": [
+        106,
+        396
+      ],
+      "destr": [
+        76885,
+        16995
+      ],
+      "first_fac": [
+        59.0,
+        117.0
+      ],
+      "first_t2_s": [
+        0.0,
+        20.0
+      ],
+      "t2_factories": [
+        2,
+        3
+      ],
+      "peak_m": [
+        252.5,
+        231.5
+      ],
+      "uplinks": [
+        6,
+        4
+      ],
+      "stats": [
+        {
+          "decisions": 67,
+          "commands": 1082,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10250.3,
+          "prompt_tokens": 743993,
+          "comp_tokens": 30533
+        },
+        {
+          "decisions": 67,
+          "commands": 412,
+          "rejected": 10,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 8117.4,
+          "prompt_tokens": 616217,
+          "comp_tokens": 15802
+        }
+      ],
+      "cmds": [
+        {
+          "build": 107,
+          "resume": 508,
+          "train": 164,
+          "rally": 59,
+          "move": 151,
+          "move_group": 50,
+          "guard": 4,
+          "set_stance": 15,
+          "repeat": 8,
+          "reclaim": 15,
+          "stop": 1
+        },
+        {
+          "build": 67,
+          "train": 57,
+          "guard": 8,
+          "rally": 22,
+          "move_group": 66,
+          "resume": 109,
+          "move": 62,
+          "attack": 12,
+          "patrol": 2,
+          "set_stance": 4,
+          "repair": 1,
+          "reclaim": 1
+        }
+      ],
+      "excitement": 96.13,
+      "vpr": "results/glm-vs-deepseek-20/replays/seed210_b_deepseek_vs_glm.vpr"
+    }
+  ]
+}
