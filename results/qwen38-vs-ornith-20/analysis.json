@@ -1,0 +1,2002 @@
+{
+  "n_games": 20,
+  "seeds": [
+    201,
+    202,
+    203,
+    204,
+    205,
+    206,
+    207,
+    208,
+    209,
+    210
+  ],
+  "models": {
+    "ornith": "Ornith-1.5-122B",
+    "qwen38": "qwen38-27b"
+  },
+  "pooled": {
+    "wins": {
+      "ornith": 6,
+      "qwen38": 14,
+      "draw": 0
+    },
+    "score_ornith": 6.0,
+    "score_qwen38": 14.0,
+    "wilson_95_ornith": [
+      0.1455,
+      0.519
+    ],
+    "binomial_p": 0.1153
+  },
+  "paired": {
+    "ornith_sweeps": 1,
+    "splits": 4,
+    "qwen38_sweeps": 5,
+    "sign_test_p": 0.2188,
+    "delta_ci_95": [
+      -1.6,
+      0.0
+    ]
+  },
+  "elo": {
+    "ornith": {
+      "rating": 1430.3,
+      "ci95": [
+        1326.2,
+        1500.0
+      ]
+    },
+    "qwen38": {
+      "rating": 1569.7,
+      "ci95": [
+        1500.0,
+        1673.8
+      ]
+    }
+  },
+  "seat_symmetry": {
+    "seat0_cyan_wins": 12,
+    "seat1_amber_wins": 8,
+    "draws": 0,
+    "binomial_p": 0.5034
+  },
+  "win_reasons": {
+    "commander": 20
+  },
+  "top4": [
+    "seed208_b_ornith_vs_qwen38",
+    "seed202_a_qwen38_vs_ornith",
+    "seed210_b_ornith_vs_qwen38",
+    "seed204_b_ornith_vs_qwen38"
+  ],
+  "matches": [
+    {
+      "tag": "seed201_a_qwen38_vs_ornith",
+      "seed": 201,
+      "planet": "tropical",
+      "p0": "qwen38",
+      "p1": "ornith",
+      "winner_seat": 0,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 398.3,
+      "ticks": 7966,
+      "windows": 40,
+      "checksum": "174c72ddcab0e378",
+      "wall_s": 441.683667208,
+      "built": [
+        64,
+        85
+      ],
+      "lost": [
+        16,
+        56
+      ],
+      "destr": [
+        19855,
+        2515
+      ],
+      "first_fac": [
+        60.0,
+        138.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        2
+      ],
+      "peak_m": [
+        102.5,
+        62.0
+      ],
+      "uplinks": [
+        5,
+        3
+      ],
+      "stats": [
+        {
+          "decisions": 40,
+          "commands": 124,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10986.4,
+          "prompt_tokens": 412439,
+          "comp_tokens": 6394
+        },
+        {
+          "decisions": 40,
+          "commands": 169,
+          "rejected": 3,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 5204.6,
+          "prompt_tokens": 374174,
+          "comp_tokens": 8626
+        }
+      ],
+      "cmds": [
+        {
+          "build": 10,
+          "train": 34,
+          "move_group": 37,
+          "resume": 11,
+          "rally": 1,
+          "repair": 8,
+          "move": 15,
+          "guard": 3,
+          "reclaim": 5
+        },
+        {
+          "build": 8,
+          "train": 14,
+          "move": 38,
+          "move_group": 42,
+          "rally": 3,
+          "resume": 23,
+          "set_stance": 6,
+          "cancel": 2,
+          "reclaim": 30,
+          "stop": 2
+        }
+      ],
+      "excitement": 64.63,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed201_a_qwen38_vs_ornith.vpr"
+    },
+    {
+      "tag": "seed201_b_ornith_vs_qwen38",
+      "seed": 201,
+      "planet": "tropical",
+      "p0": "ornith",
+      "p1": "qwen38",
+      "winner_seat": 1,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 668.0,
+      "ticks": 13359,
+      "windows": 67,
+      "checksum": "fc3e82002c622fe7",
+      "wall_s": 720.762366917,
+      "built": [
+        221,
+        195
+      ],
+      "lost": [
+        247,
+        149
+      ],
+      "destr": [
+        16295,
+        50075
+      ],
+      "first_fac": [
+        72.0,
+        63.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        1,
+        4
+      ],
+      "peak_m": [
+        74.0,
+        102.5
+      ],
+      "uplinks": [
+        5,
+        6
+      ],
+      "stats": [
+        {
+          "decisions": 67,
+          "commands": 304,
+          "rejected": 3,
+          "invalid": 1,
+          "timeouts": 0,
+          "avg_ms": 5063.2,
+          "prompt_tokens": 616536,
+          "comp_tokens": 15638
+        },
+        {
+          "decisions": 67,
+          "commands": 208,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10698.3,
+          "prompt_tokens": 642779,
+          "comp_tokens": 10162
+        }
+      ],
+      "cmds": [
+        {
+          "build": 24,
+          "train": 32,
+          "move_group": 66,
+          "resume": 19,
+          "move": 127,
+          "set_stance": 9,
+          "reclaim": 21,
+          "guard": 3,
+          "attack": 2,
+          "stop": 1
+        },
+        {
+          "build": 8,
+          "train": 29,
+          "resume": 32,
+          "move_group": 58,
+          "move": 34,
+          "reclaim": 21,
+          "set_stance": 3,
+          "stop": 16,
+          "repair": 7
+        }
+      ],
+      "excitement": 92.17,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed201_b_ornith_vs_qwen38.vpr"
+    },
+    {
+      "tag": "seed202_a_qwen38_vs_ornith",
+      "seed": 202,
+      "planet": "moon",
+      "p0": "qwen38",
+      "p1": "ornith",
+      "winner_seat": 0,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 690.8,
+      "ticks": 13815,
+      "windows": 70,
+      "checksum": "d94b60562cb6179f",
+      "wall_s": 768.246538709,
+      "built": [
+        166,
+        271
+      ],
+      "lost": [
+        148,
+        263
+      ],
+      "destr": [
+        58900,
+        32410
+      ],
+      "first_fac": [
+        59.0,
+        81.0
+      ],
+      "first_t2_s": [
+        0.0,
+        50.0
+      ],
+      "t2_factories": [
+        2,
+        1
+      ],
+      "peak_m": [
+        81.5,
+        120.5
+      ],
+      "uplinks": [
+        5,
+        5
+      ],
+      "stats": [
+        {
+          "decisions": 70,
+          "commands": 231,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10949.6,
+          "prompt_tokens": 684040,
+          "comp_tokens": 12051
+        },
+        {
+          "decisions": 70,
+          "commands": 328,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 5756.1,
+          "prompt_tokens": 717951,
+          "comp_tokens": 16186
+        }
+      ],
+      "cmds": [
+        {
+          "build": 11,
+          "train": 16,
+          "move_group": 77,
+          "resume": 16,
+          "rally": 4,
+          "move": 79,
+          "reclaim": 20,
+          "stop": 2,
+          "repair": 2,
+          "patrol": 4
+        },
+        {
+          "move": 119,
+          "build": 13,
+          "train": 23,
+          "rally": 4,
+          "resume": 23,
+          "move_group": 81,
+          "guard": 2,
+          "set_stance": 6,
+          "attack": 3,
+          "reclaim": 46,
+          "repair": 7,
+          "stop": 1
+        }
+      ],
+      "excitement": 103.29,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed202_a_qwen38_vs_ornith.vpr"
+    },
+    {
+      "tag": "seed202_b_ornith_vs_qwen38",
+      "seed": 202,
+      "planet": "moon",
+      "p0": "ornith",
+      "p1": "qwen38",
+      "winner_seat": 0,
+      "winner": "ornith",
+      "win_reason": "commander",
+      "game_s": 484.8,
+      "ticks": 9696,
+      "windows": 49,
+      "checksum": "4c4de86247fc1ca3",
+      "wall_s": 536.282733667,
+      "built": [
+        167,
+        95
+      ],
+      "lost": [
+        138,
+        112
+      ],
+      "destr": [
+        35970,
+        8345
+      ],
+      "first_fac": [
+        78.0,
+        59.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        4
+      ],
+      "peak_m": [
+        89.0,
+        69.5
+      ],
+      "uplinks": [
+        4,
+        3
+      ],
+      "stats": [
+        {
+          "decisions": 49,
+          "commands": 244,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 5988.3,
+          "prompt_tokens": 503851,
+          "comp_tokens": 12707
+        },
+        {
+          "decisions": 49,
+          "commands": 195,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10879.0,
+          "prompt_tokens": 450420,
+          "comp_tokens": 8621
+        }
+      ],
+      "cmds": [
+        {
+          "build": 11,
+          "train": 21,
+          "rally": 5,
+          "resume": 8,
+          "move_group": 58,
+          "guard": 5,
+          "move": 112,
+          "stop": 2,
+          "set_stance": 4,
+          "reclaim": 14,
+          "repair": 2,
+          "attack": 2
+        },
+        {
+          "build": 13,
+          "train": 30,
+          "move_group": 40,
+          "resume": 38,
+          "rally": 1,
+          "move": 16,
+          "reclaim": 42,
+          "stop": 14,
+          "repair": 1
+        }
+      ],
+      "excitement": 78.03,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed202_b_ornith_vs_qwen38.vpr"
+    },
+    {
+      "tag": "seed203_a_qwen38_vs_ornith",
+      "seed": 203,
+      "planet": "ice_boss",
+      "p0": "qwen38",
+      "p1": "ornith",
+      "winner_seat": 0,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 828.5,
+      "ticks": 16569,
+      "windows": 83,
+      "checksum": "d7723c217f397375",
+      "wall_s": 884.123491708,
+      "built": [
+        85,
+        526
+      ],
+      "lost": [
+        38,
+        544
+      ],
+      "destr": [
+        100835,
+        12990
+      ],
+      "first_fac": [
+        62.0,
+        158.0
+      ],
+      "first_t2_s": [
+        10.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        1
+      ],
+      "peak_m": [
+        95.0,
+        129.5
+      ],
+      "uplinks": [
+        7,
+        3
+      ],
+      "stats": [
+        {
+          "decisions": 83,
+          "commands": 272,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10471.8,
+          "prompt_tokens": 804348,
+          "comp_tokens": 13133
+        },
+        {
+          "decisions": 83,
+          "commands": 466,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 6833.0,
+          "prompt_tokens": 867623,
+          "comp_tokens": 23683
+        }
+      ],
+      "cmds": [
+        {
+          "build": 8,
+          "train": 26,
+          "move_group": 80,
+          "resume": 24,
+          "move": 49,
+          "guard": 8,
+          "rally": 2,
+          "cancel": 1,
+          "reclaim": 33,
+          "repair": 38,
+          "set_stance": 2,
+          "stop": 1
+        },
+        {
+          "build": 37,
+          "train": 26,
+          "move": 233,
+          "resume": 26,
+          "move_group": 84,
+          "cancel": 2,
+          "set_stance": 20,
+          "stop": 8,
+          "reclaim": 19,
+          "patrol": 1,
+          "guard": 6,
+          "repair": 3
+        }
+      ],
+      "excitement": 99.61,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed203_a_qwen38_vs_ornith.vpr"
+    },
+    {
+      "tag": "seed203_b_ornith_vs_qwen38",
+      "seed": 203,
+      "planet": "ice_boss",
+      "p0": "ornith",
+      "p1": "qwen38",
+      "winner_seat": 0,
+      "winner": "ornith",
+      "win_reason": "commander",
+      "game_s": 316.8,
+      "ticks": 6336,
+      "windows": 32,
+      "checksum": "fd60fc12e49c590b",
+      "wall_s": 326.963050375,
+      "built": [
+        63,
+        44
+      ],
+      "lost": [
+        12,
+        53
+      ],
+      "destr": [
+        21650,
+        355
+      ],
+      "first_fac": [
+        125.0,
+        55.0
+      ],
+      "first_t2_s": [
+        null,
+        0.0
+      ],
+      "t2_factories": [
+        0,
+        4
+      ],
+      "peak_m": [
+        113.0,
+        63.5
+      ],
+      "uplinks": [
+        4,
+        1
+      ],
+      "stats": [
+        {
+          "decisions": 32,
+          "commands": 153,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 7159.3,
+          "prompt_tokens": 326239,
+          "comp_tokens": 7961
+        },
+        {
+          "decisions": 32,
+          "commands": 126,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10007.8,
+          "prompt_tokens": 283401,
+          "comp_tokens": 5285
+        }
+      ],
+      "cmds": [
+        {
+          "build": 11,
+          "resume": 19,
+          "train": 21,
+          "move_group": 45,
+          "move": 48,
+          "set_stance": 5,
+          "attack": 1,
+          "reclaim": 3
+        },
+        {
+          "build": 9,
+          "train": 13,
+          "move_group": 21,
+          "resume": 29,
+          "rally": 1,
+          "reclaim": 24,
+          "move": 21,
+          "guard": 1,
+          "repair": 2,
+          "stop": 4,
+          "set_stance": 1
+        }
+      ],
+      "excitement": 57.68,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed203_b_ornith_vs_qwen38.vpr"
+    },
+    {
+      "tag": "seed204_a_qwen38_vs_ornith",
+      "seed": 204,
+      "planet": "earth",
+      "p0": "qwen38",
+      "p1": "ornith",
+      "winner_seat": 0,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 404.1,
+      "ticks": 8081,
+      "windows": 41,
+      "checksum": "bc6d0feb6fcb9da9",
+      "wall_s": 463.092296875,
+      "built": [
+        81,
+        120
+      ],
+      "lost": [
+        51,
+        107
+      ],
+      "destr": [
+        20535,
+        8690
+      ],
+      "first_fac": [
+        137.0,
+        254.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        6,
+        1
+      ],
+      "peak_m": [
+        105.5,
+        114.5
+      ],
+      "uplinks": [
+        4,
+        3
+      ],
+      "stats": [
+        {
+          "decisions": 41,
+          "commands": 200,
+          "rejected": 3,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 11269.6,
+          "prompt_tokens": 400362,
+          "comp_tokens": 7659
+        },
+        {
+          "decisions": 41,
+          "commands": 176,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 4963.8,
+          "prompt_tokens": 359006,
+          "comp_tokens": 8906
+        }
+      ],
+      "cmds": [
+        {
+          "build": 17,
+          "train": 37,
+          "resume": 57,
+          "move_group": 33,
+          "move": 12,
+          "reclaim": 42,
+          "set_stance": 1,
+          "stop": 1
+        },
+        {
+          "build": 11,
+          "move_group": 38,
+          "resume": 12,
+          "move": 68,
+          "rally": 11,
+          "guard": 3,
+          "train": 15,
+          "set_stance": 4,
+          "stop": 1,
+          "reclaim": 11,
+          "attack": 2
+        }
+      ],
+      "excitement": 72.31,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed204_a_qwen38_vs_ornith.vpr"
+    },
+    {
+      "tag": "seed204_b_ornith_vs_qwen38",
+      "seed": 204,
+      "planet": "earth",
+      "p0": "ornith",
+      "p1": "qwen38",
+      "winner_seat": 0,
+      "winner": "ornith",
+      "win_reason": "commander",
+      "game_s": 591.3,
+      "ticks": 11826,
+      "windows": 60,
+      "checksum": "4ce0e4e2754b733a",
+      "wall_s": 720.133281709,
+      "built": [
+        155,
+        285
+      ],
+      "lost": [
+        140,
+        287
+      ],
+      "destr": [
+        47975,
+        32005
+      ],
+      "first_fac": [
+        129.0,
+        123.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        4,
+        2
+      ],
+      "peak_m": [
+        128.0,
+        107.0
+      ],
+      "uplinks": [
+        4,
+        4
+      ],
+      "stats": [
+        {
+          "decisions": 60,
+          "commands": 286,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 6198.4,
+          "prompt_tokens": 575407,
+          "comp_tokens": 29483
+        },
+        {
+          "decisions": 60,
+          "commands": 241,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 11002.1,
+          "prompt_tokens": 589246,
+          "comp_tokens": 10588
+        }
+      ],
+      "cmds": [
+        {
+          "move": 121,
+          "build": 21,
+          "resume": 34,
+          "train": 22,
+          "cancel": 3,
+          "move_group": 53,
+          "set_stance": 7,
+          "rally": 3,
+          "guard": 11,
+          "reclaim": 5,
+          "attack": 2,
+          "repair": 3,
+          "stop": 1
+        },
+        {
+          "build": 12,
+          "train": 27,
+          "resume": 34,
+          "move_group": 69,
+          "rally": 4,
+          "stop": 6,
+          "move": 30,
+          "repair": 7,
+          "reclaim": 49,
+          "patrol": 1,
+          "guard": 2
+        }
+      ],
+      "excitement": 100.06,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed204_b_ornith_vs_qwen38.vpr"
+    },
+    {
+      "tag": "seed205_a_qwen38_vs_ornith",
+      "seed": 205,
+      "planet": "desert",
+      "p0": "qwen38",
+      "p1": "ornith",
+      "winner_seat": 0,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 325.5,
+      "ticks": 6510,
+      "windows": 33,
+      "checksum": "246385334f16430b",
+      "wall_s": 365.119377209,
+      "built": [
+        88,
+        129
+      ],
+      "lost": [
+        36,
+        116
+      ],
+      "destr": [
+        21470,
+        5450
+      ],
+      "first_fac": [
+        111.0,
+        110.0
+      ],
+      "first_t2_s": [
+        20.0,
+        0.0
+      ],
+      "t2_factories": [
+        3,
+        1
+      ],
+      "peak_m": [
+        90.5,
+        77.0
+      ],
+      "uplinks": [
+        4,
+        3
+      ],
+      "stats": [
+        {
+          "decisions": 33,
+          "commands": 148,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10837.5,
+          "prompt_tokens": 320676,
+          "comp_tokens": 6191
+        },
+        {
+          "decisions": 33,
+          "commands": 154,
+          "rejected": 5,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 5807.1,
+          "prompt_tokens": 318040,
+          "comp_tokens": 7794
+        }
+      ],
+      "cmds": [
+        {
+          "build": 8,
+          "train": 29,
+          "move_group": 40,
+          "resume": 18,
+          "move": 8,
+          "guard": 2,
+          "reclaim": 41,
+          "repair": 1,
+          "stop": 1
+        },
+        {
+          "build": 10,
+          "train": 18,
+          "move": 55,
+          "move_group": 34,
+          "guard": 3,
+          "resume": 16,
+          "rally": 6,
+          "reclaim": 10,
+          "set_stance": 2
+        }
+      ],
+      "excitement": 67.58,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed205_a_qwen38_vs_ornith.vpr"
+    },
+    {
+      "tag": "seed205_b_ornith_vs_qwen38",
+      "seed": 205,
+      "planet": "desert",
+      "p0": "ornith",
+      "p1": "qwen38",
+      "winner_seat": 1,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 433.9,
+      "ticks": 8678,
+      "windows": 44,
+      "checksum": "d4df75b62845c6bb",
+      "wall_s": 479.545867333,
+      "built": [
+        181,
+        106
+      ],
+      "lost": [
+        189,
+        56
+      ],
+      "destr": [
+        6435,
+        33255
+      ],
+      "first_fac": [
+        88.0,
+        55.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        4,
+        2
+      ],
+      "peak_m": [
+        71.0,
+        147.5
+      ],
+      "uplinks": [
+        1,
+        5
+      ],
+      "stats": [
+        {
+          "decisions": 44,
+          "commands": 182,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 5019.2,
+          "prompt_tokens": 402112,
+          "comp_tokens": 9120
+        },
+        {
+          "decisions": 44,
+          "commands": 159,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10473.1,
+          "prompt_tokens": 444139,
+          "comp_tokens": 7569
+        }
+      ],
+      "cmds": [
+        {
+          "build": 11,
+          "train": 13,
+          "move_group": 44,
+          "resume": 26,
+          "move": 74,
+          "cancel": 2,
+          "reclaim": 7,
+          "stop": 1,
+          "guard": 2,
+          "repair": 1,
+          "set_stance": 1
+        },
+        {
+          "build": 17,
+          "resume": 8,
+          "train": 22,
+          "move_group": 51,
+          "rally": 5,
+          "move": 17,
+          "guard": 1,
+          "reclaim": 16,
+          "repair": 22
+        }
+      ],
+      "excitement": 68.38,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed205_b_ornith_vs_qwen38.vpr"
+    },
+    {
+      "tag": "seed206_a_qwen38_vs_ornith",
+      "seed": 206,
+      "planet": "lava",
+      "p0": "qwen38",
+      "p1": "ornith",
+      "winner_seat": 0,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 276.4,
+      "ticks": 5527,
+      "windows": 28,
+      "checksum": "dcbf8c63fd89befd",
+      "wall_s": 341.756357833,
+      "built": [
+        105,
+        132
+      ],
+      "lost": [
+        54,
+        133
+      ],
+      "destr": [
+        23445,
+        6330
+      ],
+      "first_fac": [
+        71.0,
+        207.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        1
+      ],
+      "peak_m": [
+        137.0,
+        90.5
+      ],
+      "uplinks": [
+        2,
+        3
+      ],
+      "stats": [
+        {
+          "decisions": 28,
+          "commands": 172,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 12160.1,
+          "prompt_tokens": 273885,
+          "comp_tokens": 6080
+        },
+        {
+          "decisions": 28,
+          "commands": 133,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 5248.9,
+          "prompt_tokens": 262582,
+          "comp_tokens": 7025
+        }
+      ],
+      "cmds": [
+        {
+          "build": 16,
+          "train": 26,
+          "move_group": 30,
+          "resume": 25,
+          "rally": 4,
+          "move": 4,
+          "reclaim": 51,
+          "repair": 16
+        },
+        {
+          "build": 5,
+          "train": 7,
+          "resume": 15,
+          "move": 51,
+          "move_group": 36,
+          "set_stance": 6,
+          "stop": 1,
+          "reclaim": 11,
+          "guard": 1
+        }
+      ],
+      "excitement": 57.99,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed206_a_qwen38_vs_ornith.vpr"
+    },
+    {
+      "tag": "seed206_b_ornith_vs_qwen38",
+      "seed": 206,
+      "planet": "lava",
+      "p0": "ornith",
+      "p1": "qwen38",
+      "winner_seat": 1,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 434.4,
+      "ticks": 8688,
+      "windows": 44,
+      "checksum": "454d086f8817bf39",
+      "wall_s": 458.292411458,
+      "built": [
+        245,
+        108
+      ],
+      "lost": [
+        251,
+        82
+      ],
+      "destr": [
+        13730,
+        34280
+      ],
+      "first_fac": [
+        86.0,
+        43.0
+      ],
+      "first_t2_s": [
+        200.0,
+        0.0
+      ],
+      "t2_factories": [
+        1,
+        2
+      ],
+      "peak_m": [
+        89.0,
+        89.0
+      ],
+      "uplinks": [
+        4,
+        4
+      ],
+      "stats": [
+        {
+          "decisions": 44,
+          "commands": 149,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 4685.4,
+          "prompt_tokens": 407740,
+          "comp_tokens": 8500
+        },
+        {
+          "decisions": 44,
+          "commands": 153,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10285.9,
+          "prompt_tokens": 415178,
+          "comp_tokens": 7039
+        }
+      ],
+      "cmds": [
+        {
+          "train": 26,
+          "build": 9,
+          "move": 53,
+          "resume": 18,
+          "move_group": 37,
+          "rally": 2,
+          "set_stance": 4
+        },
+        {
+          "build": 9,
+          "train": 28,
+          "move_group": 36,
+          "resume": 25,
+          "move": 17,
+          "repair": 6,
+          "reclaim": 32
+        }
+      ],
+      "excitement": 78.53,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed206_b_ornith_vs_qwen38.vpr"
+    },
+    {
+      "tag": "seed207_a_qwen38_vs_ornith",
+      "seed": 207,
+      "planet": "tropical",
+      "p0": "qwen38",
+      "p1": "ornith",
+      "winner_seat": 0,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 363.9,
+      "ticks": 7277,
+      "windows": 37,
+      "checksum": "d839e5d444d3926b",
+      "wall_s": 369.173485458,
+      "built": [
+        52,
+        157
+      ],
+      "lost": [
+        51,
+        141
+      ],
+      "destr": [
+        28730,
+        15360
+      ],
+      "first_fac": [
+        72.0,
+        49.0
+      ],
+      "first_t2_s": [
+        0.0,
+        null
+      ],
+      "t2_factories": [
+        2,
+        0
+      ],
+      "peak_m": [
+        78.5,
+        216.5
+      ],
+      "uplinks": [
+        2,
+        5
+      ],
+      "stats": [
+        {
+          "decisions": 37,
+          "commands": 118,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 9936.6,
+          "prompt_tokens": 330134,
+          "comp_tokens": 5702
+        },
+        {
+          "decisions": 37,
+          "commands": 187,
+          "rejected": 3,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 5447.2,
+          "prompt_tokens": 369340,
+          "comp_tokens": 8997
+        }
+      ],
+      "cmds": [
+        {
+          "build": 10,
+          "train": 23,
+          "resume": 9,
+          "move_group": 33,
+          "patrol": 1,
+          "rally": 4,
+          "cancel": 1,
+          "move": 17,
+          "reclaim": 17,
+          "repair": 3
+        },
+        {
+          "train": 21,
+          "build": 22,
+          "move": 75,
+          "resume": 23,
+          "move_group": 36,
+          "attack": 2,
+          "set_stance": 3,
+          "guard": 2,
+          "reclaim": 3
+        }
+      ],
+      "excitement": 79.23,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed207_a_qwen38_vs_ornith.vpr"
+    },
+    {
+      "tag": "seed207_b_ornith_vs_qwen38",
+      "seed": 207,
+      "planet": "tropical",
+      "p0": "ornith",
+      "p1": "qwen38",
+      "winner_seat": 1,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 296.4,
+      "ticks": 5927,
+      "windows": 30,
+      "checksum": "4d74c3081be75800",
+      "wall_s": 311.075905541,
+      "built": [
+        118,
+        55
+      ],
+      "lost": [
+        67,
+        40
+      ],
+      "destr": [
+        6960,
+        16165
+      ],
+      "first_fac": [
+        null,
+        64.0
+      ],
+      "first_t2_s": [
+        40.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        2
+      ],
+      "peak_m": [
+        90.5,
+        86.0
+      ],
+      "uplinks": [
+        5,
+        1
+      ],
+      "stats": [
+        {
+          "decisions": 30,
+          "commands": 140,
+          "rejected": 9,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 5014.5,
+          "prompt_tokens": 280091,
+          "comp_tokens": 7878
+        },
+        {
+          "decisions": 30,
+          "commands": 112,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10338.2,
+          "prompt_tokens": 269254,
+          "comp_tokens": 4807
+        }
+      ],
+      "cmds": [
+        {
+          "resume": 10,
+          "train": 14,
+          "move": 64,
+          "move_group": 39,
+          "build": 6,
+          "guard": 3,
+          "set_stance": 1,
+          "attack": 2
+        },
+        {
+          "train": 20,
+          "build": 19,
+          "resume": 21,
+          "move_group": 24,
+          "rally": 3,
+          "move": 12,
+          "reclaim": 10,
+          "repair": 3
+        }
+      ],
+      "excitement": 60.84,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed207_b_ornith_vs_qwen38.vpr"
+    },
+    {
+      "tag": "seed208_a_qwen38_vs_ornith",
+      "seed": 208,
+      "planet": "moon",
+      "p0": "qwen38",
+      "p1": "ornith",
+      "winner_seat": 0,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 545.3,
+      "ticks": 10906,
+      "windows": 55,
+      "checksum": "cfc71d182085ccd3",
+      "wall_s": 624.261685917,
+      "built": [
+        165,
+        341
+      ],
+      "lost": [
+        127,
+        349
+      ],
+      "destr": [
+        41305,
+        12230
+      ],
+      "first_fac": [
+        94.0,
+        97.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        3
+      ],
+      "peak_m": [
+        89.0,
+        84.5
+      ],
+      "uplinks": [
+        5,
+        2
+      ],
+      "stats": [
+        {
+          "decisions": 55,
+          "commands": 199,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 11289.1,
+          "prompt_tokens": 575682,
+          "comp_tokens": 9123
+        },
+        {
+          "decisions": 55,
+          "commands": 271,
+          "rejected": 2,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 5527.4,
+          "prompt_tokens": 526800,
+          "comp_tokens": 13368
+        }
+      ],
+      "cmds": [
+        {
+          "build": 11,
+          "train": 22,
+          "resume": 23,
+          "rally": 6,
+          "move_group": 47,
+          "move": 31,
+          "repair": 13,
+          "reclaim": 42,
+          "set_stance": 4
+        },
+        {
+          "train": 35,
+          "build": 15,
+          "move_group": 54,
+          "resume": 27,
+          "move": 100,
+          "cancel": 4,
+          "set_stance": 2,
+          "attack": 4,
+          "reclaim": 25,
+          "guard": 4,
+          "airlift": 1
+        }
+      ],
+      "excitement": 82.2,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed208_a_qwen38_vs_ornith.vpr"
+    },
+    {
+      "tag": "seed208_b_ornith_vs_qwen38",
+      "seed": 208,
+      "planet": "moon",
+      "p0": "ornith",
+      "p1": "qwen38",
+      "winner_seat": 1,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 781.4,
+      "ticks": 15628,
+      "windows": 79,
+      "checksum": "166480a5aa5ded0b",
+      "wall_s": 917.586301,
+      "built": [
+        345,
+        206
+      ],
+      "lost": [
+        377,
+        156
+      ],
+      "destr": [
+        24400,
+        68680
+      ],
+      "first_fac": [
+        397.0,
+        101.0
+      ],
+      "first_t2_s": [
+        290.0,
+        0.0
+      ],
+      "t2_factories": [
+        5,
+        2
+      ],
+      "peak_m": [
+        173.0,
+        95.0
+      ],
+      "uplinks": [
+        6,
+        8
+      ],
+      "stats": [
+        {
+          "decisions": 79,
+          "commands": 383,
+          "rejected": 7,
+          "invalid": 1,
+          "timeouts": 0,
+          "avg_ms": 6087.5,
+          "prompt_tokens": 739900,
+          "comp_tokens": 19529
+        },
+        {
+          "decisions": 79,
+          "commands": 246,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 11556.0,
+          "prompt_tokens": 851651,
+          "comp_tokens": 13122
+        }
+      ],
+      "cmds": [
+        {
+          "build": 32,
+          "train": 25,
+          "rally": 6,
+          "resume": 44,
+          "move_group": 74,
+          "move": 154,
+          "stop": 2,
+          "guard": 6,
+          "reclaim": 32,
+          "set_stance": 6,
+          "attack": 1
+        },
+        {
+          "build": 8,
+          "train": 24,
+          "move_group": 82,
+          "resume": 19,
+          "move": 39,
+          "guard": 3,
+          "reclaim": 53,
+          "repair": 18
+        }
+      ],
+      "excitement": 104.72,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed208_b_ornith_vs_qwen38.vpr"
+    },
+    {
+      "tag": "seed209_a_qwen38_vs_ornith",
+      "seed": 209,
+      "planet": "ice_boss",
+      "p0": "qwen38",
+      "p1": "ornith",
+      "winner_seat": 1,
+      "winner": "ornith",
+      "win_reason": "commander",
+      "game_s": 440.1,
+      "ticks": 8801,
+      "windows": 45,
+      "checksum": "c6f308d01942f9eb",
+      "wall_s": 519.392665125,
+      "built": [
+        145,
+        205
+      ],
+      "lost": [
+        134,
+        154
+      ],
+      "destr": [
+        18670,
+        32210
+      ],
+      "first_fac": [
+        81.0,
+        130.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        1
+      ],
+      "peak_m": [
+        107.0,
+        125.0
+      ],
+      "uplinks": [
+        5,
+        6
+      ],
+      "stats": [
+        {
+          "decisions": 45,
+          "commands": 150,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 11510.8,
+          "prompt_tokens": 416913,
+          "comp_tokens": 7490
+        },
+        {
+          "decisions": 45,
+          "commands": 208,
+          "rejected": 3,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 6463.6,
+          "prompt_tokens": 460599,
+          "comp_tokens": 11270
+        }
+      ],
+      "cmds": [
+        {
+          "build": 15,
+          "resume": 14,
+          "train": 22,
+          "rally": 8,
+          "move_group": 47,
+          "move": 23,
+          "reclaim": 17,
+          "repair": 3,
+          "stop": 1
+        },
+        {
+          "train": 21,
+          "build": 12,
+          "move": 82,
+          "move_group": 50,
+          "resume": 20,
+          "reclaim": 12,
+          "set_stance": 5,
+          "attack": 3,
+          "stop": 1,
+          "guard": 2
+        }
+      ],
+      "excitement": 87.85,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed209_a_qwen38_vs_ornith.vpr"
+    },
+    {
+      "tag": "seed209_b_ornith_vs_qwen38",
+      "seed": 209,
+      "planet": "ice_boss",
+      "p0": "ornith",
+      "p1": "qwen38",
+      "winner_seat": 0,
+      "winner": "ornith",
+      "win_reason": "commander",
+      "game_s": 567.3,
+      "ticks": 11346,
+      "windows": 57,
+      "checksum": "57886865c60108fc",
+      "wall_s": 626.634925208,
+      "built": [
+        237,
+        88
+      ],
+      "lost": [
+        186,
+        45
+      ],
+      "destr": [
+        22920,
+        32995
+      ],
+      "first_fac": [
+        100.0,
+        54.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        2
+      ],
+      "peak_m": [
+        149.0,
+        86.0
+      ],
+      "uplinks": [
+        5,
+        2
+      ],
+      "stats": [
+        {
+          "decisions": 57,
+          "commands": 304,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 6786.7,
+          "prompt_tokens": 604058,
+          "comp_tokens": 14904
+        },
+        {
+          "decisions": 57,
+          "commands": 213,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 10759.8,
+          "prompt_tokens": 569651,
+          "comp_tokens": 9679
+        }
+      ],
+      "cmds": [
+        {
+          "build": 19,
+          "train": 16,
+          "move": 155,
+          "resume": 30,
+          "move_group": 63,
+          "set_stance": 8,
+          "cancel": 2,
+          "stop": 1,
+          "attack": 8,
+          "reclaim": 2
+        },
+        {
+          "build": 14,
+          "train": 40,
+          "resume": 37,
+          "rally": 4,
+          "move_group": 48,
+          "reclaim": 35,
+          "move": 21,
+          "guard": 3,
+          "set_stance": 1,
+          "repair": 10
+        }
+      ],
+      "excitement": 92.45,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed209_b_ornith_vs_qwen38.vpr"
+    },
+    {
+      "tag": "seed210_a_qwen38_vs_ornith",
+      "seed": 210,
+      "planet": "earth",
+      "p0": "qwen38",
+      "p1": "ornith",
+      "winner_seat": 1,
+      "winner": "ornith",
+      "win_reason": "commander",
+      "game_s": 405.1,
+      "ticks": 8101,
+      "windows": 41,
+      "checksum": "1fd9e7e6dc336559",
+      "wall_s": 458.898799083,
+      "built": [
+        137,
+        111
+      ],
+      "lost": [
+        151,
+        70
+      ],
+      "destr": [
+        12200,
+        41300
+      ],
+      "first_fac": [
+        101.0,
+        69.0
+      ],
+      "first_t2_s": [
+        10.0,
+        0.0
+      ],
+      "t2_factories": [
+        3,
+        4
+      ],
+      "peak_m": [
+        99.5,
+        216.5
+      ],
+      "uplinks": [
+        3,
+        7
+      ],
+      "stats": [
+        {
+          "decisions": 41,
+          "commands": 185,
+          "rejected": 1,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 11042.6,
+          "prompt_tokens": 390590,
+          "comp_tokens": 7969
+        },
+        {
+          "decisions": 41,
+          "commands": 214,
+          "rejected": 3,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 6967.1,
+          "prompt_tokens": 441469,
+          "comp_tokens": 10809
+        }
+      ],
+      "cmds": [
+        {
+          "train": 23,
+          "build": 16,
+          "resume": 23,
+          "move_group": 41,
+          "rally": 3,
+          "move": 17,
+          "set_stance": 1,
+          "guard": 1,
+          "reclaim": 60
+        },
+        {
+          "build": 25,
+          "train": 13,
+          "resume": 37,
+          "move": 82,
+          "move_group": 49,
+          "reclaim": 4,
+          "attack": 4
+        }
+      ],
+      "excitement": 80.38,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed210_a_qwen38_vs_ornith.vpr"
+    },
+    {
+      "tag": "seed210_b_ornith_vs_qwen38",
+      "seed": 210,
+      "planet": "earth",
+      "p0": "ornith",
+      "p1": "qwen38",
+      "winner_seat": 1,
+      "winner": "qwen38",
+      "win_reason": "commander",
+      "game_s": 539.3,
+      "ticks": 10786,
+      "windows": 54,
+      "checksum": "fcaca84165c47b7d",
+      "wall_s": 364.030489833,
+      "built": [
+        204,
+        118
+      ],
+      "lost": [
+        202,
+        135
+      ],
+      "destr": [
+        30160,
+        33225
+      ],
+      "first_fac": [
+        63.0,
+        79.0
+      ],
+      "first_t2_s": [
+        0.0,
+        0.0
+      ],
+      "t2_factories": [
+        2,
+        2
+      ],
+      "peak_m": [
+        110.0,
+        80.0
+      ],
+      "uplinks": [
+        7,
+        1
+      ],
+      "stats": [
+        {
+          "decisions": 54,
+          "commands": 248,
+          "rejected": 4,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 5127.3,
+          "prompt_tokens": 524682,
+          "comp_tokens": 13062
+        },
+        {
+          "decisions": 54,
+          "commands": 165,
+          "rejected": 0,
+          "invalid": 0,
+          "timeouts": 0,
+          "avg_ms": 6646.6,
+          "prompt_tokens": 466306,
+          "comp_tokens": 8548
+        }
+      ],
+      "cmds": [
+        {
+          "build": 9,
+          "train": 15,
+          "resume": 15,
+          "move": 121,
+          "move_group": 60,
+          "reclaim": 11,
+          "set_stance": 2,
+          "attack": 9,
+          "stop": 1,
+          "guard": 4,
+          "launch_nuke": 1
+        },
+        {
+          "build": 12,
+          "resume": 15,
+          "train": 25,
+          "move_group": 47,
+          "rally": 3,
+          "stop": 2,
+          "reclaim": 24,
+          "move": 24,
+          "attack": 1,
+          "repair": 12
+        }
+      ],
+      "excitement": 101.1,
+      "vpr": "results/qwen38-vs-ornith-20/replays/seed210_b_ornith_vs_qwen38.vpr"
+    }
+  ]
+}
