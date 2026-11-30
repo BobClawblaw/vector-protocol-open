@@ -1,0 +1,17 @@
+[package]
+name = "vp-viewer"
+description = "Replay viewer: draws recorded matches with original procedural visuals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+default-run = "vp-viewer"
+
+[dependencies]
+bevy = { version = "0.20", features = ["wav"] }
+serde_json = "1"
+vp-sim.workspace = true
+vp-protocol.workspace = true
+vp-bots.workspace = true
+arboard = "3"
+toml = "1"

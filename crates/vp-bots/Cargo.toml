@@ -1,0 +1,12 @@
+[package]
+name = "vp-bots"
+description = "Baseline players served behind an OpenAI-compatible chat endpoint"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vp-protocol.workspace = true
+serde_json.workspace = true
+vp-sim.workspace = true

@@ -1,0 +1,16 @@
+/target
+/replays/*
+!/replays/.gitkeep
+/renders
+/benchmarks
+/console
+config/*.local.toml
+.DS_Store
+
+# Procedural binary assets rebuilt in 0.2s by `cargo run --release -p vp-forge`.
+# Keep the JSON data files (roster.json, rules.json, doctrine.json, keymap.json) tracked
+# so `cargo test --workspace` passes immediately on a fresh clone.
+/assets/generated/models/
+/assets/generated/textures/
+/assets/generated/audio/
+/assets/generated/ui/

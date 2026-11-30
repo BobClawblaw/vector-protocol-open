@@ -1,0 +1,11 @@
+[package]
+name = "vp-client"
+description = "Spectator and replay client (Bevy arrives in M3)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bevy = "0.20"
+vp-sim.workspace = true

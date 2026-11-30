@@ -1,0 +1,422 @@
+{
+  "aliases": {
+    "AdvancedAirFactory": {
+      "spec_id": "/units/air/air_factory_adv/air_factory_adv.json"
+    },
+    "AdvancedBotFactory": {
+      "spec_id": "/units/land/bot_factory_adv/bot_factory_adv.json"
+    },
+    "AdvancedVehicleFactory": {
+      "spec_id": "/units/land/vehicle_factory_adv/vehicle_factory_adv.json"
+    },
+    "AnyAdvancedFabber": {
+      "unit_types": "Fabber & Advanced & Mobile"
+    },
+    "AnyBasicFabber": {
+      "unit_types": "Fabber & Basic & Mobile"
+    },
+    "BasicAirFabber": {
+      "spec_id": "/units/air/fabrication_aircraft/fabrication_aircraft.json"
+    },
+    "BasicAirFactory": {
+      "spec_id": "/units/air/air_factory/air_factory.json"
+    },
+    "BasicBotFabber": {
+      "spec_id": "/units/land/fabrication_bot/fabrication_bot.json"
+    },
+    "BasicBotFactory": {
+      "spec_id": "/units/land/bot_factory/bot_factory.json"
+    },
+    "BasicVehicleFabber": {
+      "spec_id": "/units/land/fabrication_vehicle/fabrication_vehicle.json"
+    },
+    "BasicVehicleFactory": {
+      "spec_id": "/units/land/vehicle_factory/vehicle_factory.json"
+    },
+    "Commander": {
+      "unit_types": "Commander"
+    }
+  },
+  "fabber_builds": [
+    {
+      "build_conditions": [
+        [
+          {
+            "boolean": true,
+            "test_type": "CanFindMetalSpotToBuildBasic"
+          },
+          {
+            "compare0": "<",
+            "test_type": "UnitCountOnPlanet",
+            "unit_type_string0": "MetalProduction & Structure",
+            "value0": 12
+          }
+        ]
+      ],
+      "builders": [
+        "Commander",
+        "AnyBasicFabber"
+      ],
+      "instance_count": 2,
+      "name": "Initial Metal Extractor",
+      "placement_rules": {
+        "placement_type": "FromMainBaseCenter"
+      },
+      "priority": 180.0,
+      "resolved": {
+        "spec": "/units/land/metal_extractor/metal_extractor.json"
+      }
+    },
+    {
+      "build_conditions": [
+        [
+          {
+            "compare0": "<",
+            "test_type": "EconomyEfficiency",
+            "value0": 0.95
+          }
+        ]
+      ],
+      "builders": [
+        "Commander",
+        "AnyBasicFabber"
+      ],
+      "instance_count": 1,
+      "name": "Initial Energy Plant",
+      "placement_rules": {
+        "placement_type": "FromMainBaseCenter"
+      },
+      "priority": 195.0,
+      "resolved": {
+        "spec": "/units/land/energy_plant/energy_plant.json"
+      }
+    },
+    {
+      "build_conditions": [
+        [
+          {
+            "compare0": "<",
+            "test_type": "UnitCountOnPlanet",
+            "unit_type_string0": "Factory & Bot & Basic",
+            "value0": 2
+          }
+        ]
+      ],
+      "builders": [
+        "Commander",
+        "AnyBasicFabber"
+      ],
+      "instance_count": 1,
+      "name": "Basic Bot Factory",
+      "placement_rules": {
+        "placement_type": "FromMainBaseCenter"
+      },
+      "priority": 160.0,
+      "resolved": {
+        "spec": "/units/land/bot_factory/bot_factory.json"
+      }
+    },
+    {
+      "build_conditions": [
+        [
+          {
+            "compare0": "<",
+            "test_type": "UnitCountOnPlanet",
+            "unit_type_string0": "Factory & Tank & Basic",
+            "value0": 2
+          }
+        ]
+      ],
+      "builders": [
+        "Commander",
+        "AnyBasicFabber"
+      ],
+      "instance_count": 1,
+      "name": "Basic Vehicle Factory",
+      "placement_rules": {
+        "placement_type": "FromMainBaseCenter"
+      },
+      "priority": 155.0,
+      "resolved": {
+        "spec": "/units/land/vehicle_factory/vehicle_factory.json"
+      }
+    },
+    {
+      "build_conditions": [
+        [
+          {
+            "compare0": "<",
+            "test_type": "UnitCountOnPlanet",
+            "unit_type_string0": "Factory & Bot & Advanced",
+            "value0": 1
+          }
+        ]
+      ],
+      "builders": [
+        "BasicBotFabber"
+      ],
+      "instance_count": 1,
+      "name": "Advanced Bot Factory",
+      "placement_rules": {
+        "placement_type": "FromMainBaseCenter"
+      },
+      "priority": 170.0,
+      "resolved": {
+        "spec": "/units/land/bot_factory_adv/bot_factory_adv.json"
+      }
+    },
+    {
+      "build_conditions": [
+        [
+          {
+            "compare0": "<",
+            "test_type": "UnitCountOnPlanet",
+            "unit_type_string0": "Factory & Tank & Advanced",
+            "value0": 1
+          }
+        ]
+      ],
+      "builders": [
+        "BasicVehicleFabber"
+      ],
+      "instance_count": 1,
+      "name": "Advanced Vehicle Factory",
+      "placement_rules": {
+        "placement_type": "FromMainBaseCenter"
+      },
+      "priority": 168.0,
+      "resolved": {
+        "spec": "/units/land/vehicle_factory_adv/vehicle_factory_adv.json"
+      }
+    },
+    {
+      "build_conditions": [
+        [
+          {
+            "compare0": "<",
+            "test_type": "UnitCountOnPlanet",
+            "unit_type_string0": "Defense & Structure",
+            "value0": 5
+          }
+        ]
+      ],
+      "builders": [
+        "AnyBasicFabber"
+      ],
+      "instance_count": 1,
+      "name": "Perimeter Laser Defense",
+      "placement_rules": {
+        "placement_type": "FromMainBasePerimeter"
+      },
+      "priority": 120.0,
+      "resolved": {
+        "spec": "/units/land/laser_defense_single/laser_defense_single.json"
+      }
+    },
+    {
+      "build_conditions": [
+        [
+          {
+            "compare0": "<",
+            "test_type": "UnitCountOnPlanet",
+            "unit_type_string0": "Recon & Structure",
+            "value0": 1
+          }
+        ]
+      ],
+      "builders": [
+        "AnyBasicFabber"
+      ],
+      "instance_count": 1,
+      "name": "Basic Radar",
+      "placement_rules": {
+        "placement_type": "FromMainBaseCenter"
+      },
+      "priority": 130.0,
+      "resolved": {
+        "spec": "/units/land/radar/radar.json"
+      }
+    }
+  ],
+  "factory_builds": [
+    {
+      "build_conditions": [
+        [
+          {
+            "compare0": "<",
+            "test_type": "UnitCountOnPlanet",
+            "unit_type_string0": "Fabber & Bot & Basic",
+            "value0": 3
+          }
+        ]
+      ],
+      "builders": [
+        "BasicBotFactory"
+      ],
+      "instance_count": 1,
+      "name": "Basic Bot Fabber",
+      "priority": 150.0,
+      "resolved": {
+        "spec": "/units/land/fabrication_bot/fabrication_bot.json"
+      }
+    },
+    {
+      "build_conditions": [
+        [
+          {
+            "compare0": "<",
+            "test_type": "UnitCountOnPlanet",
+            "unit_type_string0": "Fabber & Tank & Basic",
+            "value0": 2
+          }
+        ]
+      ],
+      "builders": [
+        "BasicVehicleFactory"
+      ],
+      "instance_count": 1,
+      "name": "Basic Vehicle Fabber",
+      "priority": 148.0,
+      "resolved": {
+        "spec": "/units/land/fabrication_vehicle/fabrication_vehicle.json"
+      }
+    },
+    {
+      "build_conditions": [
+        []
+      ],
+      "builders": [
+        "BasicBotFactory"
+      ],
+      "instance_count": -1,
+      "name": "Assault Bot",
+      "priority": 110.0,
+      "resolved": {
+        "spec": "/units/land/assault_bot/assault_bot.json"
+      }
+    },
+    {
+      "build_conditions": [
+        []
+      ],
+      "builders": [
+        "BasicVehicleFactory"
+      ],
+      "instance_count": -1,
+      "name": "Light Laser Tank",
+      "priority": 115.0,
+      "resolved": {
+        "spec": "/units/land/tank_light_laser/tank_light_laser.json"
+      }
+    },
+    {
+      "build_conditions": [
+        []
+      ],
+      "builders": [
+        "AdvancedBotFactory"
+      ],
+      "instance_count": -1,
+      "name": "Heavy Assault Bot",
+      "priority": 140.0,
+      "resolved": {
+        "spec": "/units/land/assault_bot_adv/assault_bot_adv.json"
+      }
+    },
+    {
+      "build_conditions": [
+        []
+      ],
+      "builders": [
+        "AdvancedVehicleFactory"
+      ],
+      "instance_count": -1,
+      "name": "Heavy Armor Tank",
+      "priority": 142.0,
+      "resolved": {
+        "spec": "/units/land/tank_heavy_armor/tank_heavy_armor.json"
+      }
+    },
+    {
+      "build_conditions": [
+        []
+      ],
+      "builders": [
+        "BasicAirFactory"
+      ],
+      "instance_count": -1,
+      "name": "Air Fighter",
+      "priority": 110.0,
+      "resolved": {
+        "spec": "/units/air/fighter/fighter.json"
+      }
+    }
+  ],
+  "generator": "vp-forge",
+  "platoon_builds": [
+    {
+      "build_conditions": [
+        []
+      ],
+      "instance_count": 2,
+      "name": "Land Raid Platoon",
+      "priority": 120.0,
+      "task_type": "LandAttack",
+      "to_build": "Land_Attack_Small"
+    },
+    {
+      "build_conditions": [
+        []
+      ],
+      "instance_count": 2,
+      "name": "Medium Combined Platoon",
+      "priority": 140.0,
+      "task_type": "LandAttack",
+      "to_build": "Land_Attack_Medium"
+    },
+    {
+      "build_conditions": [
+        []
+      ],
+      "instance_count": 1,
+      "name": "Air Sweep Platoon",
+      "priority": 115.0,
+      "task_type": "AirAttack",
+      "to_build": "Air_Attack"
+    }
+  ],
+  "platoon_templates": {
+    "Air_Attack": {
+      "slots": [
+        {
+          "max_count": 8,
+          "min_count": 3,
+          "unit_types": "Air & Mobile & Offense"
+        }
+      ]
+    },
+    "Land_Attack_Medium": {
+      "slots": [
+        {
+          "max_count": 8,
+          "min_count": 3,
+          "unit_types": "Land & Mobile & Offense & Tank"
+        },
+        {
+          "max_count": 10,
+          "min_count": 3,
+          "unit_types": "Land & Mobile & Offense & Bot"
+        }
+      ]
+    },
+    "Land_Attack_Small": {
+      "slots": [
+        {
+          "max_count": 8,
+          "min_count": 4,
+          "unit_types": "Land & Mobile & Offense"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,382 @@
+{
+  "air/air_factory": [
+    "factory",
+    2,
+    2
+  ],
+  "air/air_factory_adv": [
+    "factory",
+    1,
+    2
+  ],
+  "air/air_scout": [
+    "air",
+    2,
+    3
+  ],
+  "air/bomber": [
+    "air",
+    2,
+    2
+  ],
+  "air/bomber_adv": [
+    "air",
+    1,
+    2
+  ],
+  "air/fabrication_aircraft": [
+    "air",
+    2,
+    0
+  ],
+  "air/fabrication_aircraft_adv": [
+    "air",
+    1,
+    0
+  ],
+  "air/fighter": [
+    "air",
+    2,
+    1
+  ],
+  "air/fighter_adv": [
+    "air",
+    1,
+    1
+  ],
+  "air/gunship": [
+    "air",
+    1,
+    3
+  ],
+  "air/transport": [
+    "air",
+    2,
+    4
+  ],
+  "land/aa_missile_vehicle": [
+    "vehicle",
+    2,
+    3
+  ],
+  "land/air_defense": [
+    "combat",
+    2,
+    2
+  ],
+  "land/air_defense_adv": [
+    "combat",
+    1,
+    2
+  ],
+  "land/anti_nuke_launcher": [
+    "combat",
+    0,
+    1
+  ],
+  "land/artillery_long": [
+    "combat",
+    1,
+    3
+  ],
+  "land/artillery_short": [
+    "combat",
+    2,
+    3
+  ],
+  "land/assault_bot": [
+    "bot",
+    2,
+    1
+  ],
+  "land/assault_bot_adv": [
+    "bot",
+    1,
+    1
+  ],
+  "land/bot_aa": [
+    "bot",
+    2,
+    3
+  ],
+  "land/bot_bomb": [
+    "bot",
+    2,
+    4
+  ],
+  "land/bot_factory": [
+    "factory",
+    2,
+    3
+  ],
+  "land/bot_factory_adv": [
+    "factory",
+    1,
+    3
+  ],
+  "land/bot_grenadier": [
+    "bot",
+    2,
+    2
+  ],
+  "land/bot_sniper": [
+    "bot",
+    1,
+    2
+  ],
+  "land/bot_tactical_missile": [
+    "bot",
+    1,
+    3
+  ],
+  "land/energy_plant": [
+    "utility",
+    1,
+    3
+  ],
+  "land/energy_plant_adv": [
+    "utility",
+    0,
+    3
+  ],
+  "land/energy_storage": [
+    "utility",
+    2,
+    3
+  ],
+  "land/fabrication_bot": [
+    "bot",
+    2,
+    0
+  ],
+  "land/fabrication_bot_adv": [
+    "bot",
+    1,
+    0
+  ],
+  "land/fabrication_bot_combat": [
+    "bot",
+    0,
+    0
+  ],
+  "land/fabrication_vehicle": [
+    "vehicle",
+    2,
+    0
+  ],
+  "land/fabrication_vehicle_adv": [
+    "vehicle",
+    1,
+    0
+  ],
+  "land/land_barrier": [
+    "combat",
+    2,
+    4
+  ],
+  "land/land_scout": [
+    "vehicle",
+    2,
+    4
+  ],
+  "land/laser_defense": [
+    "combat",
+    2,
+    1
+  ],
+  "land/laser_defense_adv": [
+    "combat",
+    1,
+    0
+  ],
+  "land/laser_defense_single": [
+    "combat",
+    2,
+    0
+  ],
+  "land/metal_extractor": [
+    "utility",
+    1,
+    4
+  ],
+  "land/metal_extractor_adv": [
+    "utility",
+    0,
+    4
+  ],
+  "land/metal_storage": [
+    "utility",
+    2,
+    4
+  ],
+  "land/nuke_launcher": [
+    "combat",
+    0,
+    0
+  ],
+  "land/radar": [
+    "utility",
+    1,
+    2
+  ],
+  "land/radar_adv": [
+    "utility",
+    0,
+    2
+  ],
+  "land/tactical_missile_launcher": [
+    "combat",
+    1,
+    1
+  ],
+  "land/tank_armor": [
+    "vehicle",
+    2,
+    2
+  ],
+  "land/tank_heavy_armor": [
+    "vehicle",
+    1,
+    1
+  ],
+  "land/tank_heavy_mortar": [
+    "vehicle",
+    1,
+    3
+  ],
+  "land/tank_laser_adv": [
+    "vehicle",
+    1,
+    2
+  ],
+  "land/tank_light_laser": [
+    "vehicle",
+    2,
+    1
+  ],
+  "land/teleporter": [
+    "utility",
+    0,
+    1
+  ],
+  "land/unit_cannon": [
+    "factory",
+    0,
+    3
+  ],
+  "land/vehicle_factory": [
+    "factory",
+    2,
+    4
+  ],
+  "land/vehicle_factory_adv": [
+    "factory",
+    1,
+    4
+  ],
+  "orbital/ion_defense": [
+    "combat",
+    0,
+    2
+  ],
+  "orbital/mining_platform": [
+    "orbital",
+    0,
+    0
+  ],
+  "orbital/orbital_battleship": [
+    "orbital",
+    1,
+    2
+  ],
+  "orbital/orbital_fabrication_bot": [
+    "orbital",
+    2,
+    0
+  ],
+  "orbital/orbital_factory": [
+    "orbital",
+    1,
+    0
+  ],
+  "orbital/orbital_fighter": [
+    "orbital",
+    2,
+    1
+  ],
+  "orbital/orbital_lander": [
+    "orbital",
+    2,
+    2
+  ],
+  "orbital/orbital_laser": [
+    "orbital",
+    1,
+    1
+  ],
+  "orbital/orbital_launcher": [
+    "factory",
+    2,
+    0
+  ],
+  "orbital/radar_satellite": [
+    "orbital",
+    2,
+    3
+  ],
+  "sea/attack_sub": [
+    "sea",
+    2,
+    3
+  ],
+  "sea/battleship": [
+    "sea",
+    1,
+    1
+  ],
+  "sea/destroyer": [
+    "sea",
+    2,
+    1
+  ],
+  "sea/fabrication_ship": [
+    "sea",
+    2,
+    0
+  ],
+  "sea/frigate": [
+    "sea",
+    2,
+    2
+  ],
+  "sea/missile_ship": [
+    "sea",
+    1,
+    2
+  ],
+  "sea/naval_factory": [
+    "factory",
+    2,
+    1
+  ],
+  "sea/naval_factory_adv": [
+    "factory",
+    1,
+    1
+  ],
+  "sea/nuclear_sub": [
+    "sea",
+    1,
+    3
+  ],
+  "sea/sea_scout": [
+    "sea",
+    2,
+    4
+  ],
+  "sea/torpedo_launcher": [
+    "combat",
+    1,
+    4
+  ]
+}

@@ -1,0 +1,17 @@
+[package]
+name = "vp-forge"
+description = "100% original procedural asset, roster, PBR 3D GLB model, biome texture, strategic icon, and DSP audio generator for Vector Protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vp-sim.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+png = "0.17"
+
+[[bin]]
+name = "vp-forge"
+path = "src/main.rs"

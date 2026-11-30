@@ -1,0 +1,64 @@
+# Vector Protocol: every seat's OpenAI-compatible chat endpoint.
+#
+# `vp-arena` reads this file for `--agent0 <name>` / `--agent1 <name>`: the
+# cluster's language models, and the baseline bots that `vp-botd` serves on
+# this machine (start it first: `vp-botd`).
+# Copy it to `config/cluster.local.toml` to override without touching this file;
+# the local file is merged over this one (agents override by name).
+# The model hosts below (`*.lan`) are placeholders: set each real address,
+# and any api_key, in the local file.
+# A different base file can be selected with VP_CLUSTER_CONFIG=/path/to/file.toml.
+#
+# `vp-arena --probe-agents` queries each endpoint's /v1/models and prints the ids
+# it actually serves, so model names can be corrected when a node is redeployed.
+
+# Fair play: every seat uses these sampling settings and this output
+# budget; agents may not override them. The budget covers reasoning tokens, so
+# it is large enough for thinking models. Matches are turn-based: the game
+# clock stops at every decision window until both seats have replied.
+[defaults]
+temperature = 0.6
+max_tokens = 16384
+retries = 1
+
+# Baseline bots (vp-botd), played through the same endpoint protocol as the models.
+[agents.bot-easy]
+base_url = "http://127.0.0.1:18890/v1"
+model = "bot-easy"
+
+[agents.bot-hard]
+base_url = "http://127.0.0.1:18890/v1"
+model = "bot-hard"
+
+[agents.reference]
+base_url = "http://127.0.0.1:18890/v1"
+model = "reference"
+
+[agents.game-ai]
+base_url = "http://127.0.0.1:18890/v1"
+model = "game-ai"
+
+# A human at the viewer: `vp-viewer <log> --play` (or the `vp-play` menu)
+# serves this seat; the viewer must be up before the arena starts.
+[agents.human]
+base_url = "http://127.0.0.1:18891/v1"
+model = "human"
+
+[agents.ornith]
+base_url = "http://ornith.lan:8888/v1"
+model = "Ornith-1.5-122B"
+api_key = "set-in-cluster-local"
+# Served with thinking on; the console streams its reasoning.
+enable_thinking = true
+
+[agents.deepseek]
+base_url = "http://deepseek.lan:8000/v1"
+model = "DeepSeek-V4.1-Flash-1017"
+
+[agents.glm]
+base_url = "http://glm.lan:8888/v1"
+model = "GLM-5.3-Flash-EXL3"
+
+[agents.qwen38]
+base_url = "http://qwen38.lan:30000/v1"
+model = "qwen38-27b"
