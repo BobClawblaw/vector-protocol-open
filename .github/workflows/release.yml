@@ -109,6 +109,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
         run: |
           python3 - <<'PY'
           import os
@@ -136,11 +137,12 @@ jobs:
               f.write("\n".join(lines).strip() + "\n")
           PY
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/* --clobber
-            gh release edit "$TAG" --notes-file release-notes.md
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber -R "$REPO"
+            gh release edit "$TAG" --notes-file release-notes.md -R "$REPO"
           else
             gh release create "$TAG" release-assets/* \
+              -R "$REPO" \
               --title "Vector Protocol ${TAG}" \
               --notes-file release-notes.md
           fi
