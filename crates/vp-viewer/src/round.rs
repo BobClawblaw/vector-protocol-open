@@ -36,8 +36,13 @@ impl Drop for ArenaGuard {
 /// Stop the round's arena, if it is still running.
 fn stop(pid: Option<u32>) {
     if let Some(pid) = pid {
+        #[cfg(unix)]
         let _ = std::process::Command::new("kill")
             .arg(pid.to_string())
+            .status();
+        #[cfg(windows)]
+        let _ = std::process::Command::new("taskkill")
+            .args(["/PID", &pid.to_string(), "/F"])
             .status();
     }
 }
@@ -93,9 +98,10 @@ fn back_to_menu(
         return;
     }
     stop(round.arena);
-    let menu = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.join("vp-play")));
+    let menu = std::env::current_exe().ok().and_then(|p| {
+        p.parent()
+            .map(|d| d.join(format!("vp-play{}", std::env::consts::EXE_SUFFIX)))
+    });
     if let Some(menu) = menu {
         exec(std::process::Command::new(menu));
     }

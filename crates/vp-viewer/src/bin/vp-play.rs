@@ -368,6 +368,7 @@ fn main() {
 /// Protocol`, which keeps replays, consoles and `config/cluster.local.toml`
 /// and links the bundle's art and config, so every program started from here
 /// (and the arena's Terminal window) finds them by the usual relative paths.
+#[cfg(target_os = "macos")]
 fn use_app_bundle() -> bool {
     let Some(res) = std::env::current_exe()
         .ok()
@@ -385,7 +386,6 @@ fn use_app_bundle() -> bool {
     if std::fs::create_dir_all(data.join("config")).is_err() {
         return false;
     }
-    #[cfg(unix)]
     for (target, at) in [
         (res.join("assets"), data.join("assets")),
         (
@@ -398,7 +398,31 @@ fn use_app_bundle() -> bool {
             let _ = std::os::unix::fs::symlink(&target, &at);
         }
     }
+    // Seed bundled sample replays once on first run so Watch Replay is ready out of the box.
+    let bundled_replays = res.join("replays");
+    let user_replays = data.join("replays");
+    if bundled_replays.is_dir() && !user_replays.exists() {
+        if std::fs::create_dir_all(&user_replays).is_ok() {
+            for entry in std::fs::read_dir(&bundled_replays)
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
+                let src = entry.path();
+                if src.extension().is_some_and(|x| x == "vpr")
+                    && let Some(name) = src.file_name()
+                {
+                    let _ = std::fs::copy(&src, user_replays.join(name));
+                }
+            }
+        }
+    }
     std::env::set_current_dir(&data).is_ok()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn use_app_bundle() -> bool {
+    false
 }
 
 /// Run from the project (config, assets, replays) even when started from
@@ -476,10 +500,11 @@ fn reachable(addr: &str, wait: Duration) -> bool {
 }
 
 fn sibling(name: &str) -> PathBuf {
+    let bin = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     std::env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|d| d.join(name)))
-        .unwrap_or_else(|| PathBuf::from(name))
+        .and_then(|p| p.parent().map(|d| d.join(&bin)))
+        .unwrap_or_else(|| PathBuf::from(bin))
 }
 
 fn log_file(name: &str) -> Stdio {

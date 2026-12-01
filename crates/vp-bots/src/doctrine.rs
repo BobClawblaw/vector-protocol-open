@@ -233,7 +233,7 @@ fn conditions(v: &serde_json::Value) -> Conditions {
 }
 
 fn read(var: &str, file: &str) -> Result<String, String> {
-    let paths = match std::env::var(var) {
+    let mut paths = match std::env::var(var) {
         Ok(p) => vec![p],
         Err(_) => vec![
             format!("assets/generated/{file}"),
@@ -243,6 +243,26 @@ fn read(var: &str, file: &str) -> Result<String, String> {
             ),
         ],
     };
+    if std::env::var(var).is_err()
+        && let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        paths.insert(
+            1,
+            dir.join(format!("assets/generated/{file}"))
+                .to_string_lossy()
+                .to_string(),
+        );
+        if let Some(parent) = dir.parent() {
+            paths.insert(
+                2,
+                parent
+                    .join(format!("Resources/assets/generated/{file}"))
+                    .to_string_lossy()
+                    .to_string(),
+            );
+        }
+    }
     for p in &paths {
         if let Ok(s) = std::fs::read_to_string(p) {
             return Ok(s);

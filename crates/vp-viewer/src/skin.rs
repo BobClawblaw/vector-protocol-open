@@ -34,14 +34,31 @@ fn team_rgb(team: usize) -> ([f32; 3], [f32; 3]) {
 }
 
 /// Root of the asset tree, as the asset server resolves it.
+/// Checks `VP_ASSETS_ROOT`, then `./assets`, then `<exe>/assets`, then
+/// `<exe>/../Resources/assets` (macOS app bundle).
 pub fn assets_root() -> String {
-    std::env::var("VP_ASSETS_ROOT").unwrap_or_else(|_| {
-        std::env::current_dir()
-            .unwrap_or_default()
-            .join("assets")
-            .to_string_lossy()
-            .to_string()
-    })
+    if let Ok(v) = std::env::var("VP_ASSETS_ROOT") {
+        return v;
+    }
+    let cwd = std::env::current_dir().unwrap_or_default().join("assets");
+    if cwd.is_dir() {
+        return cwd.to_string_lossy().to_string();
+    }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        for candidate in [
+            dir.join("assets"),
+            dir.parent()
+                .map(|p| p.join("Resources/assets"))
+                .unwrap_or_default(),
+        ] {
+            if candidate.is_dir() {
+                return candidate.to_string_lossy().to_string();
+            }
+        }
+    }
+    cwd.to_string_lossy().to_string()
 }
 
 struct Rgba {

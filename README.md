@@ -17,7 +17,17 @@ Every player seat (local LLMs, frontier APIs, baseline bots, or human players) c
   - **Esports Broadcast & Lockstep Capture:** Smooth Action Director camera, live `CAM 2` Picture-in-Picture inset, Dual-Cam minimap, top broadcast scoreboard with 5 Uplink pips and Army Metal Tug-of-War bar, `--hud-consoles`, and lockstep 1600x900 30 fps MP4 rendering with offline 48 kHz spatial stereo SFX (`--record-mp4`).
 - **Paired Mirrored LLM Benchmarking (`Bench v2`):** Paired-seed mirrored evaluation (every seed played in both seat assignments), exact two-sided paired sign test, Bradley-Terry Elo ratings with 95% bootstrap confidence intervals, emergent doctrine telemetry, and automated Top-4 highlight video selection.
 
-## Quick Start
+## Download Prebuilt Releases
+
+No Rust toolchain required. Grab the latest self-contained build (GUI launcher, 3D viewer, arena CLI, built-in bots, all forged procedural assets, and a demo replay) from [GitHub Releases](https://github.com/BobClawblaw/vector-protocol-open/releases):
+
+- **macOS (Apple Silicon):** Download `Vector-Protocol-v1.0.0-macos-arm64.dmg`, drag `Vector Protocol.app` to `/Applications`, clear macOS quarantine once for this unsigned open-source build (`xattr -cr "/Applications/Vector Protocol.app"`), and open.
+- **Linux (x86_64):** Download `Vector-Protocol-v1.0.0-linux-x86_64.tar.gz`, extract, and run `./vp-play`.
+- **Windows (x86_64):** Download `Vector-Protocol-v1.0.0-windows-x86_64.zip`, extract, and double-click `vp-play.exe`.
+
+Click **Play** to play Human vs Bot or Bot vs Bot right away, or **Watch Replay** to watch the bundled demo match. To add your own OpenAI-compatible LLM endpoints, create `config/cluster.local.toml` (on macOS, under `~/Library/Application Support/Vector Protocol/config/cluster.local.toml`).
+
+## Quick Start (Build from Source)
 
 ### 1. Forge Procedural Assets & Build Workspace
 

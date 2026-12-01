@@ -185,7 +185,8 @@ fn parse_args() -> Result<Args, String> {
 
 /// The roster, and its JSON for the look tables (weapon fire, descriptions).
 fn load_roster() -> Result<(Roster, String), String> {
-    let path = std::env::var("VP_ROSTER").unwrap_or_else(|_| "assets/generated/roster.json".into());
+    let path = std::env::var("VP_ROSTER")
+        .unwrap_or_else(|_| format!("{}/generated/roster.json", skin::assets_root()));
     let json =
         std::fs::read_to_string(&path).map_err(|e| format!("cannot read roster {path}: {e}"))?;
     Ok((Roster::from_json(&json)?, json))
@@ -3023,13 +3024,7 @@ fn main() {
     } else {
         (1600, 900)
     };
-    let assets_root = std::env::var("VP_ASSETS_ROOT").unwrap_or_else(|_| {
-        std::env::current_dir()
-            .unwrap_or_default()
-            .join("assets")
-            .to_string_lossy()
-            .to_string()
-    });
+    let assets_root = skin::assets_root();
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins

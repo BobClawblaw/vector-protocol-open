@@ -141,7 +141,7 @@ impl Grid {
     /// The grid from the staged source assets, or an empty one (every item
     /// then sits past the keyed rows) when they are not there.
     pub fn load() -> Grid {
-        Grid::load_from(&std::env::var("VP_ASSETS_ROOT").unwrap_or_else(|_| "assets".into()))
+        Grid::load_from(&crate::skin::assets_root())
     }
 
     /// The grid under an assets root (`generated/keymap.json`).

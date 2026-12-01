@@ -25,7 +25,27 @@ const DEFAULT_WINDOW_S: u32 = 10;
 
 /// Load the roster and the digest of its file, which replay logs record.
 fn load_roster() -> (Roster, String) {
-    let path = std::env::var("VP_ROSTER").unwrap_or_else(|_| "assets/generated/roster.json".into());
+    let path = std::env::var("VP_ROSTER").unwrap_or_else(|_| {
+        let rel = std::path::PathBuf::from("assets/generated/roster.json");
+        if rel.is_file() {
+            return rel.to_string_lossy().to_string();
+        }
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(dir) = exe.parent()
+        {
+            for candidate in [
+                dir.join("assets/generated/roster.json"),
+                dir.parent()
+                    .map(|p| p.join("Resources/assets/generated/roster.json"))
+                    .unwrap_or_default(),
+            ] {
+                if candidate.is_file() {
+                    return candidate.to_string_lossy().to_string();
+                }
+            }
+        }
+        rel.to_string_lossy().to_string()
+    });
     let json = std::fs::read_to_string(&path).unwrap_or_else(|e| {
         panic!(
             "cannot read roster at {path}: {e}\nrun: cargo run --release -p vp-forge"

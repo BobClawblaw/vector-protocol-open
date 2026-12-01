@@ -63,12 +63,36 @@ impl ClusterConfig {
     }
 
     pub fn load() -> Result<ClusterConfig, String> {
-        let base = std::env::var("VP_CLUSTER_CONFIG")
-            .unwrap_or_else(|_| "config/cluster.toml".to_string());
+        let base = std::env::var("VP_CLUSTER_CONFIG").unwrap_or_else(|_| {
+            let rel = std::path::PathBuf::from("config/cluster.toml");
+            if rel.is_file() {
+                return rel.to_string_lossy().to_string();
+            }
+            if let Ok(exe) = std::env::current_exe()
+                && let Some(dir) = exe.parent()
+            {
+                for candidate in [
+                    dir.join("config/cluster.toml"),
+                    dir.parent()
+                        .map(|p| p.join("Resources/config/cluster.toml"))
+                        .unwrap_or_default(),
+                ] {
+                    if candidate.is_file() {
+                        return candidate.to_string_lossy().to_string();
+                    }
+                }
+            }
+            rel.to_string_lossy().to_string()
+        });
         let mut cfg: ClusterConfig = read(&base)?;
-        let local = "config/cluster.local.toml";
-        if Path::new(local).is_file() {
-            cfg.merge(read(local)?);
+        let local = Path::new("config/cluster.local.toml");
+        if local.is_file() {
+            cfg.merge(read(&local.to_string_lossy())?);
+        } else if let Some(parent) = Path::new(&base).parent() {
+            let sibling_local = parent.join("cluster.local.toml");
+            if sibling_local.is_file() {
+                cfg.merge(read(&sibling_local.to_string_lossy())?);
+            }
         }
         Ok(cfg)
     }
